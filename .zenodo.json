@@ -1,0 +1,27 @@
+{
+  "title": "Continuous Split-State Non-Malleable Codes under Persistent Entanglement: Statistical Capacity and a Post-Quantum Rate Separation",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "description": "Two noncommunicating laboratories retain quantum memory and entanglement across repeated operations on classical shares. An observer sees the entire decoded record up to the first rejection. With deterministic decoding and perfect correctness, the statistical capacity over share allocations is 1/(T+1) for each fixed horizon T. A counting argument on product partitions gives the upper bound, and explicit codes on shares of lengths Tn and n attain it in the limit. For growing T with T^10 ≤ n, a uniform family achieves a fraction 1 − o(1) of this bound. Padding gives a limiting rate of 1/(2T) for equal shares at fixed T. The balanced capacity for T ≥ 2 remains open. Stopping also at the first accepted pair different from the original codeword permits balanced rates approaching one half for all polynomial horizons. Under post-quantum decisional learning with errors with polynomial modulus and a fresh public common reference string, a balanced construction achieves rate 1/2 − 1/(2(λ+1)) for every polynomial horizon with rejection as the only stopping condition. A simulation based on matching public histories covers the full decoded record jointly with an untouched quantum reference and permits polynomial-time causal plaintext feedback.",
+  "creators": [
+    {
+      "name": "Peng, Qian",
+      "orcid": "0009-0009-2486-2485"
+    },
+    {
+      "name": "Wu, Peiwei",
+      "orcid": "0009-0008-3096-1669"
+    }
+  ],
+  "version": "1.0.0",
+  "publication_date": "2026-12-31",
+  "license": "cc-by-4.0",
+  "keywords": [
+    "continuous non-malleable codes",
+    "split-state tampering",
+    "quantum entanglement",
+    "coding capacity",
+    "learning with errors",
+    "post-quantum cryptography"
+  ]
+}

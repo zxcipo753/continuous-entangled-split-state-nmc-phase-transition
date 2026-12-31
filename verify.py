@@ -1,0 +1,1259 @@
+#!/usr/bin/env python3
+"""Exact finite examples for continuous split-state coding.
+
+All inputs are reproducible public fixtures. No external packages or data.
+The computations concern arithmetic and identities, not cryptographic hardness.
+"""
+from bisect import bisect_right
+from collections import Counter, defaultdict
+from fractions import Fraction as F
+from itertools import accumulate, product
+from math import ceil, factorial
+from random import Random
+from typing import NamedTuple
+
+if not __debug__:
+    raise RuntimeError("Use the default Python assertion settings.")
+
+
+def field_table(q, modulus):
+    """Binary polynomial basis, with the leading term in the modulus."""
+    def multiply(a, b):
+        out = 0
+        while b:
+            if b & 1:
+                out ^= a
+            b >>= 1
+            a <<= 1
+            if a & q:
+                a ^= modulus
+        return out
+
+    table = [[multiply(a, b) for b in range(q)] for a in range(q)]
+    for row in table[1:]:
+        assert sorted(row) == list(range(q))
+    return table
+
+
+def separating_advice():
+    # p=4, T=3, degree <=2 on F_64, ordered by low coefficient first.
+    q = 64
+    mul = field_table(q, 0b1000011)
+    assert q > 4 * 3 * 4 >= q // 2
+    masks = Counter()
+    for diff in range(1, 1 << 16):
+        c, b, a = diff & 63, (diff >> 6) & 63, diff >> 12
+        hit = 0
+        for x in range(q):
+            if mul[mul[a][x] ^ b][x] == c:
+                hit |= 1 << x
+        masks[hit] += 1
+    roots = [bin(mask).count("1") for mask in masks]
+    assert max(roots) == 2 and sum(masks.values()) == 65535
+    # Each changed word rules out at most two positions on the honest graph.
+    assert 3 * max(roots) < q
+    # An explicit list realizing six excluded evaluation points.
+    bad = [3, 12, 48]
+    assert all(key in masks for key in bad)
+    assert (bad[0] | bad[1] | bad[2]) == 63
+    print("advice: 65535 differences, at least 58 separating points for T=3")
+
+
+def base_encryption():
+    # Base cipher, m=ell=2. The nonce is the constant coefficient.
+    mul = field_table(4, 0b111)
+    words = list(product(range(4), repeat=3))
+    keys = list(product(range(4), repeat=6))
+    for msg in range(4):
+        posterior = defaultdict(list)
+        moment = F(0)
+        means = Counter()
+        for key in keys:
+            a, u, v, j, h, c = key
+            sx = sz = 0
+            for nonce in range(4):
+                text = msg ^ a ^ mul[u][nonce]
+                tag = c ^ mul[h][nonce ^ mul[text][j]]
+                posterior[nonce, text, tag].append(key)
+                sx += (-1) ** (tag & 1)
+                sz += (-1) ** (text & 1)
+            means["x"] += sx
+            means["z"] += sz
+            # Pauli X,Z anticommute. The centered square is scalar.
+            moment += F(16 * sx * sx + 9 * sz * sz, 25 * 16)
+        assert len(posterior) == 64
+        assert means["x"] == means["z"] == 0
+        assert moment / len(keys) == F(17, 50)
+        worst = 0
+        for old in words:
+            group = posterior[old]
+            assert len(group) == 256
+            assert len({(u, v, j, h) for a, u, v, j, h, c in group}) == 256
+            for new in words:
+                nonce, text, tag = new
+                hits = sum(c ^ mul[h][nonce ^ mul[text][j]] == tag
+                           for a, u, v, j, h, c in group)
+                if old == new:
+                    assert hits == len(group)
+                else:
+                    worst = max(worst, hits)
+        assert F(worst, 256) == F(7, 16)
+    # Check the extra tags with m=2, b=1, two indices and arbitrary unshifted rows.
+    histogram = Counter()
+    for x, z0, z1, shift in product(range(64), range(4), range(4), range(16)):
+        a, b, c, d = [(shift >> i) & 1 for i in range(4)]
+        evals = [x & 1, bin(x).count("1") & 1]
+        offsets = []
+        for i, z in enumerate((z0, z1)):
+            left = (z & 1) ^ (a * b ** i)
+            right = (z >> 1) ^ (c * d ** i)
+            offsets.append(evals[left] * right)
+        # Separate low-to-high bit ordering from Horner evaluation.
+        reference = []
+        for row, dl, dr in ((z0, a, c), (z1, a & b, c & d)):
+            point, multiplier = (row % 2) ^ dl, (row // 2) ^ dr
+            y = 0
+            for coef in format(x, "06b"):
+                y = (point & y) ^ int(coef)
+            reference.append(multiplier & y)
+        assert offsets == reference
+        histogram[tuple(offsets)] += 1
+    assert [histogram[z] for z in product(range(2), repeat=2)] == [
+        9728, 2560, 2560, 1536]
+    print("encryption: 4 messages, 4096 keys, 4 nonces, moment 17/50,"
+          " posterior maximum 7/16, 16384 mask cases")
+
+
+# Rational 2 by 2 real matrices in row-major order.
+I = (1, 0, 0, 1)
+ZERO = (0, 0, 0, 0)
+X = (0, 1, 1, 0)
+Z = (1, 0, 0, -1)
+
+
+def add(*matrices):
+    return tuple(sum(values) for values in zip(*matrices)) if matrices else ZERO
+
+
+def scale(c, a):
+    return tuple(c * entry for entry in a)
+
+
+def sub(a, b):
+    return add(a, scale(-1, b))
+
+
+def tr(a):
+    return a[0] + a[3]
+
+
+def transpose(a):
+    return a[0], a[2], a[1], a[3]
+
+
+def times(a, b):
+    e, f, g, h = a
+    i, j, k, l = b
+    return e*i + f*k, e*j + f*l, g*i + h*k, g*j + h*l
+
+
+def congruence(a, v):
+    return times(transpose(v), times(a, v))
+
+
+def inverse(a):
+    e, f, g, h = a
+    return scale(F(1, e*h-f*g), (h, -f, -g, e))
+
+
+def le(a, b):
+    e, f, g, h = sub(b, a)
+    return f == g and e >= 0 and h >= 0 and e*h >= f*g
+
+
+def density(a):
+    return F(sum(x*x for x in a), 2)
+
+
+def projector(direction, sign):
+    return scale(F(1, 2), add(I, scale(sign, direction)))
+
+
+P = [projector(d, s) for d in (Z, X) for s in (1, -1)]
+assert times(Z, X) == scale(-1, times(X, Z))
+
+
+def spectral_check(m, d, theta):
+    """Certify d = 1[m>theta I] without a floating point eigensolver."""
+    q = sub(I, d)
+    assert transpose(d) == d and times(d, d) == d
+    assert times(m, d) == times(d, m)
+    assert le(ZERO, m) and le(congruence(m, q), scale(theta, q))
+    # This test uses a stricter lower bound on the designated high space.
+    if d != ZERO:
+        assert le(scale(theta + F(1, 1024), d), congruence(m, d))
+
+
+def right_instrument():
+    # Two C labels, two first outcomes and two final outcomes. The first
+    # outcome depends on C in the direct POVM. The two-stage POVM recovers
+    # that dependence after jointly selecting C with weight 2*1[C=K].
+    bias = F(120, 169)
+    roots = [(F(3, 5), 0, 0, F(4, 5)), (F(4, 5), 0, 0, F(3, 5))]
+    means = [times(g, g) for g in roots]
+    effects = {}
+    for c, y, o in product(range(2), repeat=3):
+        offset = scale((-1)**(c+y)*bias*F(12, 25), X)
+        b = add(scale(F(1, 2), add(means[y], offset)),
+                scale(F((-1)**o, 32), Z))
+        assert le(ZERO, b)
+        effects[c, y, o] = b
+    for c in range(2):
+        assert add(*(effects[c, y, o] for y, o in product(range(2), repeat=2))) == I
+    for y, root in enumerate(roots):
+        g = scale(F(1, 2), add(*(effects[c, y, o]
+                                for c, o in product(range(2), repeat=2))))
+        assert g == means[y]
+        r = {(c, o): scale(F(1, 2), congruence(effects[c, y, o], inverse(root)))
+             for c, o in product(range(2), repeat=2)}
+        assert add(*r.values()) == I
+        assert times(g, r[0, 0]) != times(r[0, 0], g)
+        err1, err2 = ZERO, ZERO
+        for k in range(2):
+            h = scale(2, add(r[k, 0], r[k, 1]))
+            sqrt_h = add(scale(F(12, 13), I), scale(F((-1)**(k+y)*5, 13), X))
+            assert le(ZERO, sqrt_h) and times(sqrt_h, sqrt_h) == h
+            n = [congruence(scale(2, r[k, o]), inverse(sqrt_h)) for o in range(2)]
+            assert add(*n) == I
+            for o in range(2):
+                recovered = congruence(congruence(n[o], sqrt_h), root)
+                assert recovered == effects[k, y, o]
+            err1 = add(err1, times(sub(sqrt_h, I), sub(sqrt_h, I)))
+            err2 = add(err2, times(sub(h, I), sub(h, I)))
+        assert scale(F(1, 2), err1) == scale(F(2, 13), I)
+        assert scale(F(1, 2), err2) == scale(bias*bias, I)
+    # Rotate the real effect to the Pauli Y direction on Bob's side.
+    # Complex matrices are pairs of rational matrices (real, imaginary).
+    a = (scale(F(1, 2), I), (0, F(-1, 2), F(1, 2), 0))
+    e, f, g, h = effects[0, 0, 0]
+    b = ((e, 0, 0, h), (0, -f, g, 0))
+
+    def product_entry(i):
+        x, y = a[0][i], a[1][i]
+        u, v = b[0][i], b[1][i]
+        return x*u - y*v, x*v + y*u
+
+    # Direct sum over bra and ket indices of (|00>+|11>)/sqrt(2).
+    direct = tuple(F(sum(v), 2) for v in zip(*(product_entry(i) for i in range(4))))
+
+    def half_trace(pair):
+        x, y = pair
+        return (F(tr(sub(times(x, b[0]), times(y, b[1]))), 2),
+                F(tr(add(times(x, b[1]), times(y, b[0]))), 2))
+
+    bell = half_trace(tuple(transpose(t) for t in a))
+    assert bell == direct == (F(269, 6760), 0)
+    assert half_trace(a) == (F(1421, 6760), 0)
+    print("Bell transpose: 269/6760, untransposed control 1421/6760")
+    print("right instrument: exact selected effects, square-root cost 2/13")
+
+
+def tuple_measurement():
+    # T=3, r=12, r1=2. There are 2048 identical fine outcomes per (u,v).
+    copies = 2048
+    theta = F(1, 4)
+    cells = list(product(range(4), range(2)))
+    base = {}
+    for u, v in cells:
+        p = [F(1, 2), F(1, 2), F(7, 8), F(1, 8)][u]
+        p = p if v == 0 else 1-p
+        off = X if u < 2 else Z
+        a = add(scale(F(3, 8)*p, P[u]), scale(F(1, 16), sub(I, P[u])),
+                scale(F((-1)**v, 64), off))
+        assert le(ZERO, a) and le(a, scale(F(copies, 4096), I))
+        base[u, v] = a
+    assert add(*base.values()) == I
+    # Diagonal pieces of successive operator decompositions.
+    first, rest = {}, {}
+    for u, d in enumerate(P):
+        spectral_check(add(base[u, 0], base[u, 1]), d, theta)
+        for v in range(2):
+            first[u, v] = congruence(base[u, v], sub(I, d))
+            rest[u, v] = congruence(base[u, v], d)
+        assert le(add(first[u, 0], first[u, 1]), scale(theta, I))
+    second, third = {}, {}
+    for v, d in enumerate(P[2:]):
+        spectral_check(add(*(rest[u, v] for u in range(4))), d, theta)
+        for u in range(4):
+            second[u, v] = congruence(rest[u, v], sub(I, d))
+            third[u, v] = congruence(rest[u, v], d)
+        assert le(add(*(second[u, v] for u in range(4))), scale(theta, I))
+    last = scale(F(1, copies), add(*third.values()))
+    assert le(last, scale(F(1, 256), I))
+    spectral_check(last, ZERO, theta)
+    assert last != ZERO
+    # Check the exact ordered amplitude identity, interference and the positive order bound.
+    n_interfere = 0
+    branches = [base, first, second, third]
+    for cell in cells:
+        u, v = cell
+        a, b = P[u], P[2+v]
+        terms = sub(I, a), times(a, sub(I, b)), times(a, b)
+        assert add(*terms) == I
+        for term, branch in zip(terms, branches[1:]):
+            assert congruence(base[cell], term) == branch[cell]
+        split = add(*(branch[cell] for branch in branches[1:]))
+        n_interfere += int(split != base[cell])
+        assert le(base[cell], scale(3, split))
+    assert times(P[0], P[2]) != times(P[2], P[0])
+    assert n_interfere == 8
+    assert add(*(add(*branch.values()) for branch in branches[1:])) == I
+    # Split each cell between two C values. Weight 2 on C=0 and 0 on C=1.
+    weights = [2, 0, F(513, 512), F(513, 512)]
+    assert all(0 <= w <= 2 for w in weights)
+    mass = add(*(scale(F(weights[u], 2), branch[u, v])
+                 for branch in branches for u, v in cells))
+    assert mass == (F(33, 32)**2, 0, 0, F(31, 32)**2)
+    common = (F(32, 33), 0, 0, F(32, 31))
+    normal = []
+    for cell in cells:
+        row = [congruence(scale(F(weights[cell[0]], 2), b[cell]), common)
+               for b in branches]
+        assert le(row[0], scale(3, add(*row[1:])))
+        normal.extend(row)
+    assert add(*normal) == I
+    print("tuple POVM: 16384 outcomes, %d/8 aggregate cells with interference,"
+          " zero last projection, common normalization" % n_interfere)
+
+
+def hash_control():
+    # Four tuple labels and all 8 by 2 binary linear hashes.
+    # Group hashes by kernel. Compute the second moment of M-P exactly.
+    kernels = Counter()
+    for a, b in product(range(256), repeat=2):
+        kernels[tuple(i for i, x in enumerate((0, a, b, a ^ b)) if x == 0)] += 1
+    assert kernels == {(0,): 64770, (0, 1): 255, (0, 2): 255,
+                       (0, 3): 255, (0, 1, 2, 3): 1}
+    tau = F(1, 16)
+    for j in range(4):
+        moment = ZERO
+        collision = ZERO
+        for kernel, count in kernels.items():
+            s = add(*(P[j ^ i] for i in kernel))
+            prob = F(count, 65536)
+            collision = add(collision, scale(prob, sub(s, P[j])))
+            m = times(s, inverse(add(s, scale(tau, I))))
+            assert le(scale(1/(1+tau), P[j]), m) and le(m, I)
+            diff = sub(m, P[j])
+            moment = add(moment, scale(prob, times(diff, diff)))
+        assert collision == scale(F(1, 256), sub(scale(2, I), P[j]))
+        assert le(moment, scale(F(1, 64), I))
+    print("hash: 65536 maps, four labels, unlabeled mean square <= I/64")
+
+
+SAME, BOT, END = "S", "!", "."
+ALPHABET = (SAME, "a", "b", BOT)
+
+
+def stop(word, first):
+    for j, label in enumerate(word):
+        if label == BOT or (first and label != SAME):
+            fill = BOT if label == BOT else END
+            return word[:j+1] + (fill,) * (len(word)-1-j)
+    return word
+
+
+def stopped_atoms(word, first):
+    # Expand the prefix formulas into a signed sum of record point masses.
+    out = Counter()
+    h = len(word)
+    if first:
+        reach = 1
+        for j, label in enumerate(word):
+            accepted = reach * int(label != BOT)
+            copy = reach * int(label == SAME)
+            out[(SAME,)*j + (BOT,)*(h-j)] += reach - accepted
+            if accepted and not copy:
+                out[(SAME,)*j + (label,) + (END,)*(h-j-1)] += 1
+            reach = copy
+        out[(SAME,)*h] += reach
+    else:
+        for j in range(h):
+            prefix = word[:j] + (BOT,)*(h-j)
+            out[prefix] += int(BOT not in word[:j])
+            out[prefix] -= int(BOT not in word[:j+1])
+        out[word] += int(BOT not in word)
+    return {key: value for key, value in out.items() if value}
+
+
+def prefix_tests():
+    count = 0
+    for h in range(1, 7):
+        for word in product(ALPHABET, repeat=h):
+            for first in (False, True):
+                assert stopped_atoms(word, first) == {stop(word, first): 1}
+                count += 1
+    assert stop(("a", "b", BOT), False) == ("a", "b", BOT)
+    assert stop(("a", "b", BOT), True) == ("a", END, END)
+    assert stop((SAME, "b", BOT), True) == (SAME, "b", END)
+    print("prefix identities: %d full point-mass comparisons" % count)
+
+
+def basis(a, b, c):
+    assert a*a + b*b == c*c
+    rank_one = scale(F(1, c*c), (a*a, a*b, a*b, b*b))
+    assert times(rank_one, rank_one) == rank_one
+    return rank_one, sub(I, rank_one)
+
+
+BASES = (basis(1, 0, 1), basis(3, 4, 5), basis(5, 12, 13),
+         basis(8, 15, 17), basis(7, 24, 25))
+
+
+def instrument(side, history):
+    # Depend on the private local history, even for a fixed live signal.
+    h = len(history)
+    return BASES[(side + 2*h + sum(history) + 2*sum(history[::2])) % len(BASES)]
+
+
+def decode(left, right):
+    # This is a record alphabet test. Literal "a" may match the plaintext.
+    return {(0, 0): SAME, (1, 0): "a", (0, 1): "b", (1, 1): BOT}[left, right]
+
+
+def branch(side, history, instrument):
+    a = I
+    for j, bit in enumerate(history):
+        a = times(instrument(side, history[:j])[bit], a)
+    return a
+
+
+def full_rank(side, history):
+    triples = ((1, 0, 1), (3, 4, 5), (5, 12, 13), (8, 15, 17), (7, 24, 25))
+    idx = (side + 2*len(history) + sum(history) + 2*sum(history[::2])) % 5
+    u, v, w = triples[idx]
+    rot = scale(F(1, 5*w), (u, -v, v, u))
+    pair = times((3, 0, 0, 4), rot), times((4, 0, 0, 3), rot)
+    assert add(*(congruence(I, k) for k in pair)) == I
+    return pair
+
+
+def determinant(a):
+    return a[0]*a[3] - a[1]*a[2]
+
+
+def quantum_histories(instrument, entangled):
+
+    h = 4
+    eager = Counter()
+    for left, right in product(product(range(2), repeat=h), repeat=2):
+        a, b = branch(0, left, instrument), branch(1, right, instrument)
+        p = density(times(a, transpose(b)))
+        eager[tuple(map(decode, left, right))] += p
+    assert sum(eager.values()) == 1
+    if entangled:
+        assert sum(p > 0 for p in eager.values()) == 256
+        assert eager[(SAME,)*h] == F(285416725475950598304, 98396885395050048828125)
+    else:
+        assert sum(p for w, p in eager.items() if w[0] == SAME) == F(9, 50)
+        assert sum(p for w, p in eager.items() if w[:2] == (SAME, SAME)) != (
+            F(9, 50) * density(times(instrument(0, (0,))[0],
+                                     transpose(instrument(1, (0,))[0]))))
+    sizes = []
+    for first in (False, True):
+        direct = Counter()
+
+        def walk(left, right, state, labels):
+            if len(labels) == h:
+                direct[labels] += density(state)
+                return
+            subtotal = 0
+            for u, a in enumerate(instrument(0, left)):
+                for v, b in enumerate(instrument(1, right)):
+                    y = times(times(a, state), transpose(b))
+                    expected = F(12, 25)**(2*(len(labels)+1)) if entangled else 0
+                    assert determinant(y) == expected
+                    subtotal += density(y)
+                    label = decode(u, v)
+                    prefix = labels + (label,)
+                    if label == BOT or (first and label != SAME):
+                        suffix = BOT if label == BOT else END
+                        direct[prefix + (suffix,)*(h-len(prefix))] += density(y)
+                    else:
+                        walk(left+(u,), right+(v,), y, prefix)
+            assert subtotal == density(state)
+
+        walk((), (), I, ())
+        from_histories = Counter()
+        for word, p in eager.items():
+            from_histories[stop(word, first)] += p
+        assert sum(direct.values()) == 1
+        assert {k: v for k, v in direct.items() if v} == {
+            k: v for k, v in from_histories.items() if v}
+        if not entangled:
+            assert direct[("a",) + (END,)*3] == (F(8, 25) if first else 0)
+        sizes.append(sum(p > 0 for p in direct.values()))
+    assert sizes == ([121, 13] if entangled else [49, 13])
+    print("Bell histories (%s): 256 pairs, positive stopped records %s"
+          % ("full rank" if entangled else "rank one", sizes))
+
+
+def parameters():
+    # Finite algebra of the bounds. These are not proposed code lengths.
+    tested = 0
+    for t in range(1, 65):
+        n = 1 << 30
+        m, b, steps, masks = 1 << 20, 16, 4, 1 << 15
+        r, r1 = m // 128, m // (256*t)
+        gamma = F(1, 1 << (14+(t-1).bit_length()))
+        assert t*r1 <= r//2 and gamma*m < F(r1-2*b, 2)
+        for loss in (F(1, 32), F(1, 16), F(1, 8)):
+            # Increase the length to account for the tuple of shifts.
+            size = n*t
+            alpha = loss / 100
+            ell = size - int(2*loss*size)
+            k = ell + 7*m + masks
+            q = (t-1)*k + int(loss*size)
+            h0 = (t-1)*k + ceil(4*alpha*size)
+            assert 2*t*m + h0 + steps*(m+b) <= q
+            assert t*size-q > k
+            assert 1 + (t-1)*k + 2*alpha*size-h0 < -1000
+            assert masks-alpha*size <= -alpha*(2*size)/8
+            tested += 1
+    assert tested == 192
+    print("synthetic fixed-scale ledgers: %d" % tested)
+
+
+def growing_parameters():
+    # Check the growing-horizon powers with integer arithmetic.
+    count = 0
+    for power in (160, 165, 180, 192, 256, 271):
+        p = 1 << power
+        t, s, d, m = (p**i for i in (29, 59, 114, 128))
+        for root, offset in ((p//2, 1), (3*p//4, 0), (p, -1), (p, 0)):
+            n = root**130 + offset
+            assert (p//2)**130 < n <= p**130
+            top = root**13 - int(offset < 0)
+            assert top**10 <= n < (top+1)**10
+            for horizon in (1, 2, 3, 7, 17, 259, p**4, top//2, top-1, top):
+                nx = horizon * n
+                ell = nx // (horizon + 1) - 6*m
+                k = ell + 5*m
+                assert 0 < ell and d + ell + 2*m < n
+                assert (2*t)**131 >= nx
+                grids = (1 << 130)*(n.bit_length()+1)
+                assert grids*(2*t)**2 <= s
+                q = 1 << (4*horizon*p).bit_length()
+                assert q > 0 and (q & (q-1)) == 0
+                assert q//2 <= 4*horizon*p < q
+                length = q*q
+                exchange = 2*horizon+4*p*(horizon+1)
+                assert 12*(exchange + p + 1) <= t
+                row = (horizon+3)*s
+                loss = 2*exchange + p + 32*(length+2)*(horizon+1)*row
+                assert row - (horizon+1)*s >= s+t
+                assert loss + row + t < d
+                assert nx - (horizon+1)*k > loss + t
+                assert 2*horizon*d < m//100
+                assert (horizon*(nx+d)).bit_length() + 3 < p//2
+                assert t//8 > 6*length + 8 + p
+                assert F(ell,n) > F(horizon,horizon+1)-F(1,2**100)
+                count += 1
+    assert count == 240
+    print("growing horizons: %d integer size and exponent checks" % count)
+
+
+
+def grid_counts():
+    fixtures = ((2, 3, 1, 3), (3, 2, 2, 1), (2, 3, 3, 2), (3, 3, 2, 2))
+    for nl, nr, u, v in fixtures:
+        cells = Counter()
+        for f, g in product(product(range(u), repeat=nl), product(range(v), repeat=nr)):
+            for i, j in product(range(nl), range(nr)):
+                others = sum((i, j) != (x, y) and f[i] == f[x] and g[j] == g[y]
+                             for x, y in product(range(nl), range(nr)))
+                cells[i, j] += others
+        prediction = F(nl-1, u) + F(nr-1, v) + F((nl-1)*(nr-1), u*v)
+        assert all(F(cells[key], u**nl * v**nr) == prediction
+                   for key in product(range(nl), range(nr)))
+    print("converse: four product grids including singleton bin alphabets")
+
+
+def check(condition, reason):
+    if not condition:
+        raise AssertionError(reason)
+
+
+def params(lam):
+    r = (lam - 1).bit_length()
+    v = 1 << r
+    B = v * v
+    w = 8 * r
+    q = 1 << w
+    h = lam * w
+    c = (lam + 1) * w
+    M = c + 4 * lam
+    a = 3 * h
+    d = 2 * a + 4 * lam
+    D = d + a - 1
+    H = 4 * h**2 + 2 * h * D * c + D + h * D * M
+    return r, v, B, w, q, h, c, M, a, d, D, H
+
+
+def check_lengths():
+    # Reference lengths from the field counts on both sides of width changes.
+    fixtures = {
+        16: (512, 544, 608, 1536, 3136, 4671, 4057125439),
+        17: (680, 720, 788, 2040, 4148, 6187, 9375408267),
+        32: (1280, 1320, 1448, 3840, 7808, 11647, 60951123327),
+        33: (1584, 1632, 1764, 4752, 9636, 14387, 114593182835),
+        1025: (90200, 90288, 94388, 270600, 545300, 815899, 20235757852743099),
+    }
+    lengths = set(range(16, 513))
+    for j in range(4, 21):
+        lengths.update(i for i in (2**j - 1, 2**j, 2**j + 1) if i >= 16)
+    for lam in sorted(lengths):
+        r, v, B, w, q, h, c, M, a, d, D, H = params(lam)
+        check(v // 2 < lam <= v and q == v**8, "polynomial modulus")
+        check(4 * lam <= 2 * h and M <= 2 * h, "sample projection")
+        check(4 * M * B < q and 2 * h * B <= 16 * v**4, "noise budget")
+        check(4 * (4 * h * B + 1) < q, "uniform column probability")
+        # Certify 2 h rho < 1/4, without materializing very large powers.
+        check((8 * h).bit_length() <= B // 2 - 1, "two-sided tail")
+        p_M = M * (2 * r + 2) + 2 * lam
+        # A rational upper bound for log2(2B+1) is 2r + 3/2.
+        check((2*B+1)**2 < 2**(4*r+3), "product alphabet bound")
+        check(2*p_M - M*(4*r+3) > 4*lam, "setup grid margin")
+        check(4*h - 4*lam*(4*r+3) > 16*(r-1)*lam, "pad grid margin")
+        check(B // 2 - 1 >= 4 * lam, "truncation below rounding bound")
+        check((2 * h * (2 * B + 2)).bit_length() <= 2 * lam,
+              "product sampling error bound")
+        # Each of the two statistical costs is below 2^(-lambda/2) on
+        # this grid, using T = h*D as a concrete horizon for the second.
+        squared_bits = ((h * D)**2).bit_length()
+        check(squared_bits <= M - c - lam, "array error after all entries")
+        check(squared_bits <= d - 2*a - lam, "prefix error after h*D steps")
+        # Count source bits by actual row widths and binary opening lengths.
+        cols = (lam+1)*w
+        hash_images = 2*h*lam*w
+        signature = h*(2*h)
+        array_and_local = h*(d+a-1)*(2*cols+M)
+        serialized = hash_images + signature + array_and_local + (d+a-1)
+        check(H == serialized, "serialized length")
+        if lam in fixtures:
+            check((h,c,M,a,d,D,H) == fixtures[lam], "parameter transition fixture")
+        crs = 2 * h**2 + 4 * lam * h + 2 * h * M * c
+        check(crs <= 2 * H, "public string length")
+        # Count encoded fields before computing the limiting-family rate.
+        k = lam * H
+        check(F(k, 2*(k+serialized)) == F(1, 2) - F(1, 2*(lam+1)),
+              "rate on serialized shares")
+        for xi in (F(1, 3), F(1, 10), F(3, 128), F(1, 1000)):
+            threshold = (1 - 2 * xi) * H / (2 * xi)
+            kmin = -(-threshold.numerator // threshold.denominator)
+            check(F(kmin, 2 * (kmin + H)) >= F(1, 2) - xi, "fixed slack")
+            check(F(kmin - 1, 2 * (kmin - 1 + H)) < F(1, 2) - xi,
+                  "smallest integer threshold")
+    print("PASS parameters and exact rates for", len(lengths), "values of lambda")
+
+
+def make_weights(lam):
+    _, _, B, *_ = params(lam)
+    L = 4 * B
+    weights = []
+    for z in range(B + 1):
+        num = den = 1
+        for j in range(L, 0, -1):
+            den *= j * 2 * B
+            num = den - z * z * num
+        check(num >= 0, "Taylor upper polynomial")
+        weights.append((num << (4 * lam)) // den)
+    check(den == (2 * B)**L * factorial(L), "Taylor denominator")
+    check(weights[0] == 1 << (4 * lam), "central mass")
+    check(all(x >= y for x, y in zip(weights, weights[1:])), "weight order")
+    check((B**(2 * (L + 1)) << (4 * lam)) <
+          (2 * B)**(L + 1) * factorial(L + 1), "Taylor remainder")
+    return tuple(reversed(weights[1:])) + tuple(weights)
+
+
+def sample(weights, count, p, u):
+    """Lexicographic inverse CDF, returning zero-based alphabet indices."""
+    cumulative = tuple(accumulate(weights))
+    total = cumulative[-1]
+    check(total > 0 and 0 <= u < (1 << p), "sampler domain")
+    suffix = total**count
+    index = (u * suffix) >> p
+    result = []
+    for _ in range(count):
+        suffix //= total
+        digit = bisect_right(cumulative, index // suffix)
+        before = cumulative[digit] - weights[digit]
+        check(weights[digit] > 0, "selected a zero mass")
+        index = (index - before * suffix) // weights[digit]
+        check(0 <= index < suffix, "conditional index")
+        result.append(digit)
+    return tuple(result)
+
+
+def check_grid():
+    weights = (1, 0, 3, 2)
+    words = tuple(product(range(len(weights)), repeat=3))
+    true = {t: F(weights[t[0]] * weights[t[1]] * weights[t[2]], sum(weights)**3)
+            for t in words}
+    cumulative = tuple(accumulate(true.values()))
+    for p in (3, 7, 12):
+        counts = Counter()
+        for u in range(1 << p):
+            word = sample(weights, 3, p, u)
+            check(word == words[bisect_right(cumulative, F(u, 1 << p))],
+                  "product inverse CDF")
+            counts[word] += 1
+        tv = sum(abs(F(counts[t], 1 << p) - true[t]) for t in words) / 2
+        targets = {3: F(125,216), 7: F(5,128), 12: F(121,110592)}
+        check(tv == targets[p], "exact grid discrepancy")
+        for word, prob in true.items():
+            check(abs(counts[word] - prob*(1 << p)) < 1, "individual interval")
+    print("PASS inverse CDF including zero weights and boundary points")
+
+
+def dot(u, v):
+    check(len(u) == len(v), "dot product dimensions")
+    return sum(i * j for i, j in zip(u, v))
+
+
+def bits(z, length):
+    return tuple((z >> (length - 1 - j)) & 1 for j in range(length))
+
+
+def pack(values, width):
+    word = 0
+    for x in values:
+        check(0 <= x < (1 << width), "canonical residue")
+        word = (word << width) | x
+    return word
+
+
+def uniform_matrix(rng, rows, columns, q):
+    return tuple(tuple(rng.randrange(q) for _ in range(columns)) for _ in range(rows))
+
+
+def binding(A, s, e, q):
+    check(len(A) == len(e), "error vector length")
+    return tuple(row + ((dot(row, s) + err) % q,) for row, err in zip(A, e))
+
+
+def commit(P, u, coins, q):
+    image = [dot(col, coins) % q for col in zip(*P)]
+    image[-1] = (image[-1] + u * (q // 2)) % q
+    return tuple(image)
+
+
+def extract(commitment, s, q):
+    value = (commitment[-1] - dot(commitment[:-1], s)) % q
+    return int(abs(value - q // 2) < min(value, q - value))
+
+
+def stretch(G, w, weights, seed):
+    lam = len(G[0])
+    h = lam * w
+    q = 1 << w
+    check(0 <= seed < 1 << (3 * h), "seed length")
+    s = tuple((seed >> (2 * h + (lam - 1 - i) * w)) % q for i in range(lam))
+    grid = sample(weights, 4 * lam, 2 * h, seed % (1 << (2 * h)))
+    center = len(weights) // 2
+    return pack(((dot(row, s) + x - center) % q for row, x in zip(G, grid)), w)
+
+
+def pad(G, w, weights, seed, k):
+    h = w * len(G[0])
+    length = 0
+    output = 0
+    while length < k:
+        value = stretch(G, w, weights, seed)
+        seed, block = divmod(value, 1 << h)
+        output = (output << h) | block
+        length += h
+    return output >> (length - k)
+
+
+def check_real_arithmetic():
+    rng = Random(658)
+    lam = 16
+    r, _, B, w, q, h, c, M, _, _, _, H = params(lam)
+    weights = make_weights(lam)
+    p = M * (2 * r + 2) + 2 * lam
+    random_index = rng.getrandbits(p)
+    sampled = tuple(x - B for x in sample(weights, M, p, random_index))
+    check(-B <= min(sampled) < 0 < max(sampled) <= B, "signed bounded sample")
+    # Direct product interval using integer prefix ranks, independent of
+    # inverse-CDF digit selection, including the large 608-coordinate case.
+    low, multiplicity, total = 0, 1, sum(weights)
+    for z in sampled:
+        low = low*total + multiplicity*sum(weights[:z+B])
+        multiplicity *= weights[z+B]
+    replay = random_index * total**M
+    check(low << p <= replay < (low+multiplicity) << p, "sample interval")
+    A = uniform_matrix(rng, M, lam, q)
+    s = tuple(rng.randrange(q) for _ in range(lam))
+    for e in (sampled, (B,) * M, (-B,) * M, (B, -B) * (M // 2)):
+        P = binding(A, s, e, q)
+        for coins in [(0,) * M, (1,) * M] + [bits(rng.getrandbits(M), M) for _ in range(12)]:
+            noise = dot(e, coins)
+            check(abs(noise) <= M * B, "noise addition")
+            for u in (0, 1):
+                entry = commit(P, u, coins, q)
+                check(len(entry) * w == c, "commitment length")
+                check((entry[-1] - dot(entry[:-1], s)) % q ==
+                      (u * (q // 2) + noise) % q, "trapdoor identity")
+                check(extract(entry, s, q) == u, "rounding to correct bit")
+    G = uniform_matrix(rng, 4 * lam, lam, q)
+    seed = rng.getrandbits(3 * h)
+    k = 2 * h + 11
+    mask = pad(G, w, weights, seed, k)
+    out = stretch(G, w, weights, seed)
+    check(mask >> (k - h) == out % (1 << h), "first pad block")
+    check(mask % (1 << (k - h)) == pad(G, w, weights, out >> h, k - h),
+          "pad iteration")
+    check(pad(G, w, weights, seed, k - 3) == mask >> 3, "pad truncation")
+    print("PASS lambda=16 sampler, pad and trapdoor with noise up to",
+          M * B, "below q/4 =", q // 4)
+    print("PASS lambda=16 overhead H =", H, "bits per share, k=lambda H rate =",
+          F(lam, 2 * (lam + 1)))
+
+
+def check_hiding():
+    # One output residue. Exhaust both the statistical and the lifted laws.
+    q, M = 4, 5
+    coins = tuple(product((0, 1), repeat=M))
+    total = len(coins)
+    keys = 0
+    tv_sum = collision_sum = 0
+    for column in product(range(q), repeat=M):
+        keys += 1
+        images = [dot(column, l) % q for l in coins]
+        count = Counter(images)
+        collision_sum += F(sum(num**2 for num in count.values()), total**2)
+        tv = sum(abs(F(count[v], total) - F(1, q)) for v in range(q)) / 2
+        tv_sum += tv
+        for u in (0, 1):
+            # Enumerate the forward law and the new joint law on (entry, coins).
+            forward, lifted = Counter(), Counter()
+            for l in coins:
+                value = (sum(i*j for i,j in zip(column, l)) + u*(q//2)) % q
+                forward[value,l] += F(1, total)
+            for t in range(q):
+                fiber = [l for l in coins if (dot(column,l)+u*(q//2)) % q == t]
+                if not fiber:
+                    fiber = [(0,)*M]
+                for l in fiber:
+                    lifted[t,l] += F(1, q*len(fiber))
+            check(sum(lifted.values()) == 1, "lifted normalization")
+            for t in range(q):
+                if count[(t-u*(q//2)) % q] == 0:
+                    check(lifted[t, (0,)*M] == F(1,q), "empty fiber convention")
+            joint = sum(abs(forward[z]-lifted[z]) for z in forward.keys() | lifted.keys())/2
+            check(joint == tv, "opening lift including empty fibers")
+    check((tv_sum / keys, collision_sum / keys) == (F(261,4096), F(35,128)),
+          "mean distance and collision probability")
+    check(collision_sum / keys == F(1, total) + (1 - F(1, total)) / q,
+          "unit difference collision identity")
+    check(4 * (tv_sum / keys)**2 <= F(q, total), "hiding bound")
+    print("PASS", keys, "toy keys, lifted joint laws, mean TV 261/4096,"
+          " mean collision probability 35/128")
+
+
+def shifted_key(x, y, a, d):
+    return tuple(sum(x[i] * y[i+j] for i in range(d)) % 2 for j in range(a))
+
+
+def polynomial_product(x, v):
+    result = 0
+    while v:
+        if v & 1:
+            result ^= x
+        x <<= 1
+        v >>= 1
+    return result
+
+
+def check_shifts():
+    cases = 0
+    for a in range(1, 5):
+        for d in range(1, 9):
+            D = d + a - 1
+            for v in range(1, 1 << a):
+                images = {polynomial_product(x, v) for x in range(1 << d)}
+                check(len(images) == 1 << d and max(images) < 1 << D,
+                      "rank of a nonzero combination of shifts")
+                cases += 1
+    for x in product((0, 1), repeat=4):
+        for y in product((0, 1), repeat=4):
+            K = shifted_key(x, y, 2, 3)
+            for v in product((0, 1), repeat=2):
+                L = polynomial_product(pack(x[:3][::-1], 1), pack(v[::-1], 1))
+                check(dot(K, v) % 2 == dot(y, bits(L, 4)[::-1]) % 2,
+                      "binary character representation")
+    print("PASS", cases, "full-rank shift maps and the phase identity")
+
+
+class Header(NamedTuple):
+    vk: tuple
+    ciphertext: int
+    left: tuple
+    right: tuple
+    signature: tuple
+
+
+class Share(NamedTuple):
+    header: Header
+    vector: tuple
+    coins: tuple
+
+
+def check_toy_code():
+    # Reduced dimensions for control flow. No security claim at these sizes.
+    rng = Random(804)
+    w = h = 6
+    q = 1 << w
+    M, d, a, k = 4, 4, 3 * h, 11
+    D = d + a - 1
+    U = uniform_matrix(rng, 2 * h, 1, q)
+    G = uniform_matrix(rng, 4, 1, q)
+    weights = (1, 3, 4, 3, 1)
+
+    def compress(z):
+        return dot(tuple(row[0] for row in U), bits(z, 2 * h)) % q
+
+    def digest(data):
+        padded = data + (0,) * (-len(data) % h)
+        state = 0
+        for offset in range(0, len(padded), h):
+            state = compress((state << h) + pack(padded[offset:offset+h], 1))
+        return bits(state, h)
+
+    def make_signer():
+        sk = tuple(rng.getrandbits(2 * h) for _ in range(2 * h))
+        vk = tuple(compress(z) for z in sk)
+        return sk, vk
+
+    def tag(vk):
+        return digest(bits(pack(vk, h), 2 * h * h))
+
+    def digest_word(header):
+        data = bits(header.ciphertext, k)
+        for array in (header.left, header.right):
+            data += tuple(b for entry in array for value in entry for b in bits(value, w))
+        return digest(data)
+
+    def mask(x, y):
+        return pad(G, w, weights, pack(shifted_key(x, y, a, d), 1), k)
+
+    def make_array(x, tau, coins):
+        return tuple(commit(public[i, tau[i]], x[j], coins[i * D + j], q)
+                     for i in range(h) for j in range(D))
+
+    def encode(message, signer):
+        sk, vk = signer
+        tau = tag(vk)
+        x, y = (bits(rng.getrandbits(D), D) for _ in range(2))
+        lx, ly = (tuple(bits(rng.getrandbits(M), M) for _ in range(h * D))
+                  for _ in range(2))
+        header = Header(vk, message ^ mask(x, y), make_array(x, tau, lx),
+                        make_array(y, tau, ly), ())
+        sig = tuple(sk[2*i + b] for i, b in enumerate(digest_word(header)))
+        header = header._replace(signature=sig)
+        return Share(header, x, lx), Share(header, y, ly)
+
+    def original_tag_decision(verified, stored):
+        # Input contract: all public and opening checks have already passed.
+        return "SAME" if verified[:-1] == stored[:-1] else "BOT"
+
+    def step(pair, use_template):
+        left, right = pair
+        head = left.header
+        if head != right.header or len(head.signature) != h:
+            return "BOT"
+        tau = tag(head.vk)
+        if any(compress(head.signature[i]) != head.vk[2*i+b]
+               for i, b in enumerate(digest_word(head))):
+            return "BOT"
+        if (make_array(left.vector, tau, left.coins) != head.left or
+                make_array(right.vector, tau, right.coins) != head.right):
+            return "BOT"
+        if use_template and tau == tau0:
+            return original_tag_decision(head, original[0].header)
+        return head.ciphertext ^ mask(left.vector, right.vector)
+
+    def run(pairs, use_template):
+        output = []
+        for pair in pairs:
+            if output and output[-1] == "BOT":
+                output.append("BOT")
+            else:
+                output.append(step(pair, use_template))
+        return output
+
+    def read_other_tag(header):
+        tau = tag(header.vk)
+        row = next(i for i in range(h) if tau[i] != tau0[i])
+        secret = trap[row, tau[row]]
+        return tuple(tuple(extract(entry, secret, q)
+                           for entry in arr[row * D:(row + 1) * D])
+                     for arr in (header.left, header.right))
+
+    for hidden in (False, True):
+        signer = make_signer()
+        tau0 = tag(signer[1])
+        public, trap = {}, {}
+        for i, b in product(range(h), range(2)):
+            if hidden and b == tau0[i]:
+                public[i, b] = uniform_matrix(rng, M, 2, q)
+            else:
+                A = uniform_matrix(rng, M, 1, q)
+                trap[i, b] = (rng.randrange(q),)
+                errors = tuple(rng.randrange(-2, 3) for _ in range(M))
+                public[i, b] = binding(A, trap[i, b], errors, q)
+        for tau in product((0, 1), repeat=h):
+            if tau == tau0:
+                continue
+            i = next(i for i in range(h) if tau[i] != tau0[i])
+            key = i, tau[i]
+            check(key in trap, "binding row at first differing position")
+            for coins in product((0, 1), repeat=M):
+                for bit in (0, 1):
+                    entry = commit(public[key], bit, coins, q)
+                    check(extract(entry, trap[key], q) == bit, "all changed tags")
+        m = 991
+        original = encode(m, signer)
+        other = make_signer()
+        check(tag(other[1]) != tau0, "distinct test tags")
+        replacement = encode(0, other)
+        read_x, read_y = read_other_tag(replacement[0].header)
+        check((read_x, read_y) == (replacement[0].vector, replacement[1].vector),
+              "extraction from common header under changed tag")
+        check(replacement[0].header.ciphertext ^ mask(read_x, read_y) == 0,
+              "extracted zero plaintext")
+        l, r = original
+        broken = l._replace(vector=(1 - l.vector[0],) + l.vector[1:])
+        check(step((broken, r), False) == "BOT", "opening failure")
+        check(step((l, replacement[1]), False) == "BOT", "header mismatch")
+        bad_head = l.header._replace(signature=l.header.signature[:-1])
+        check(step((l._replace(header=bad_head), r._replace(header=bad_head)), False)
+              == "BOT", "signature length failure")
+        path = (original, replacement, replacement, original, (broken, r),
+                original, replacement)
+        actual = run(path, False)
+        template = run(path, True)
+        check(actual == [m, 0, 0, m, "BOT", "BOT", "BOT"], "absorbing death")
+        check(template == ["SAME", 0, 0, "SAME", "BOT", "BOT", "BOT"],
+              "copies and literals")
+        check([m if z == "SAME" else z for z in template] == actual,
+              "template expansion")
+        # Isolate each field at the classifier boundary. These artificial
+        # inputs are tested only after abstracting the verification predicates.
+        head = l.header
+        for field in ("vk", "left", "right", "ciphertext"):
+            change = head.ciphertext ^ 1 if field == "ciphertext" else ()
+            altered = head._replace(**{field: change})
+            check(original_tag_decision(altered, head) == "BOT", field)
+        check(original_tag_decision(head._replace(signature=()), head) == "SAME",
+              "only the unsigned pair determines the original-tag action")
+        # Both copies change together. Format, digest and openings are intact.
+        for index in range(h):
+            values = list(l.header.signature)
+            values[index] ^= 1
+            bad = l.header._replace(signature=tuple(values))
+            pair = l._replace(header=bad), r._replace(header=bad)
+            check(step(pair, False) == step(pair, True) == "BOT", "signature value")
+        # A second honest signing in an isolated decision fixture. This is
+        # not part of the one-use experiment in the security theorem.
+        new_pair = encode(17, signer)
+        check(step(new_pair, False) == 17 and step(new_pair, True) == "BOT",
+              "verified same-tag pair with a different signed word")
+        wrong_r = r._replace(vector=r.vector[:-1]+(1-r.vector[-1],))
+        check(step((l,wrong_r), True) == "BOT", "right opening before copy")
+        literal = encode(m, make_signer())
+        check(step(literal, True) == m, "literal may equal expanded message")
+        dummy = 121
+        original = encode(dummy, signer)
+        check(step(original, False) == dummy, "dummy decoding")
+
+        def interaction(expansion):
+            # The next successful pair depends on the expanded answer.
+            tokens, answers = [], []
+            for _ in range(3):
+                pair = original if not answers else (
+                    literal if answers[-1] == m else replacement)
+                z = step(pair, True)
+                tokens.append(z)
+                answers.append(expansion if z == "SAME" else z)
+            return tokens, answers
+
+        check(interaction(m) == (["SAME",m,m], [m,m,m]), "expanded feedback")
+        check(interaction(dummy) == (["SAME",0,0], [dummy,0,0]), "changed feedback")
+    print("PASS toy signed headers: 63 other tags per mode, signature values,"
+          " unsigned pairs, feedback, literals, copies and death")
+
+
+def matmul(a, b):
+    i, j, k, l = a
+    m, n, o, p = b
+    return i*m+j*o, i*n+j*p, k*m+l*o, k*n+l*p
+
+
+def projection(basis, label):
+    # Integer numerators of projectors with common denominator 25.
+    x, y = ((5, 0), (3, 4))[basis]
+    if label:
+        x, y = -y, x
+    return x*x, x*y, x*y, y*y
+
+
+def local_paths(value, side, u, T):
+    result = {}
+    level = {(): ((1, 0, 0, 1), True)}
+    for t in range(1, T+1):
+        children = {}
+        sums = [0, 0, 0]
+        for p, (op, valid) in level.items():
+            basis = ((value >> (t + side - 1)) ^ t ^ side ^ u ^ sum(p)) & 1
+            for bit in (0, 1):
+                child = p + (bit,)
+                ok = valid and (value + 3*bit + 2*side + t + u + sum(p)) % 7 != 0
+                next_op = matmul(projection(basis, bit), op)
+                a, b, c, d = next_op
+                ef = (a*a+c*c, a*b+c*d, b*b+d*d)
+                children[child] = (next_op, ok)
+                result[child] = (ef, ok, next_op)
+                sums = [x+y for x, y in zip(sums, ef)]
+        check(sums == [25**(2*t), 0, 25**(2*t)], "instrument completeness")
+        level = children
+    return result
+
+
+def ghz_branch(left, right):
+    # Initial state (|000>+|111>)/sqrt(2). The third qubit is the reference.
+    # The symmetric reduced 2 by 2 matrix has denominator 2*25^(4*t).
+    return (left[0]*right[0], left[1]*right[1], left[2]*right[2])
+
+
+def evolve_ghz(left_op, right_op):
+    # Independent amplitude calculation for direct stopping, followed by
+    # a partial trace over both local output qubits.
+    a = b = c = 0
+    for i in (0, 2):
+        for j in (0, 2):
+            amp0 = left_op[i] * right_op[j]
+            amp1 = left_op[i+1] * right_op[j+1]
+            a += amp0**2
+            b += amp0 * amp1
+            c += amp1**2
+    return a, b, c
+
+
+def trace_product(state, effect):
+    return state[0]*effect[0] + 2*state[1]*effect[1] + state[2]*effect[2]
+
+
+def check_prefixes():
+    T, d = 3, 6
+    N = 1 << d
+    den = 2 * 25**(4*T+1)
+    scale = [25**(4*(T-t)) for t in range(T+1)]
+    prefix_sets = [tuple(product((0, 1), repeat=t)) for t in range(T+1)]
+    children = tuple(product((0, 1), repeat=2))
+    joint, independent = 0, 0
+    exposed_coherence = False
+    noncommuting = projection(0, 0), projection(1, 0)
+    check(matmul(*noncommuting) != matmul(*reversed(noncommuting)),
+          "noncommuting fixture")
+    for u in (0, 1):
+        tables = [[local_paths(x, side, u, T) for x in range(N)] for side in (0, 1)]
+        effects = {}
+        for level in prefix_sets:
+            for p in level:
+                # Two denotes an expanded copy. Three denotes the BOT suffix.
+                z = tuple(2 if bit == u else ((i + sum(p[:i])) & 1)
+                          for i, bit in enumerate(p)) + (3,) * (T-len(p))
+                word = sum((b+1) * 5**j for j, b in enumerate(z))
+                pr = projection((word // 3) % 2, (word // 7) % 2)
+                effects[p] = (pr[0], pr[1], pr[3])
+        delta = {p: tuple(a-b for a, b in zip(ef, effects[p[:-1]]))
+                 for p, ef in effects.items() if p}
+        base = (effects[()][0] + effects[()][2]) * scale[0]
+        signed = [0] * T
+        for x, left in enumerate(tables[0]):
+            for y, right in enumerate(tables[1]):
+                # Direct stopping law. Sum all failing pairs and all final paths.
+                mass, value = 0, 0
+                live = [()]
+                for t in range(1, T+1):
+                    next_live = []
+                    for p in live:
+                        for i, j in children:
+                            pl, pr = p+(i,), p+(j,)
+                            _, ok_A, op_A = left[pl]
+                            _, ok_B, op_B = right[pr]
+                            passed = i == j and ok_A and ok_B
+                            if passed and t < T:
+                                next_live.append(pl)
+                                continue
+                            state = evolve_ghz(op_A, op_B)
+                            ef = effects[pl if passed else p]
+                            mass += (state[0]+state[2]) * scale[t] * 25
+                            value += trace_product(state, ef) * scale[t]
+                            if state[1] * ef[1]:
+                                exposed_coherence = True
+                    live = next_live
+                check(mass == den and 0 <= value <= den, "stopping probabilities")
+
+                # Separate sum over all equal public prefixes, never over failures.
+                parity = bin(x & y).count("1") % 2
+                telescoped = base
+                for t in range(1, T+1):
+                    term = 0
+                    for p in prefix_sets[t]:
+                        A, ok_A, _ = left[p]
+                        B, ok_B, _ = right[p]
+                        if ok_A and ok_B:
+                            term += trace_product(ghz_branch(A, B), delta[p]) * scale[t]
+                    telescoped += term
+                    signed[t-1] += term if parity == u else -term
+                check(telescoped == value, "full record telescoping")
+                independent += value
+                if parity == u:
+                    joint += value
+        for numerator in signed:
+            check(numerator**2 * 2**d <= (den * N**2)**2,
+                  "one-character bound on each prefix term")
+    check(exposed_coherence, "test sees a reference off-diagonal")
+    gap = F(abs(2*joint-independent), 2*den*N*N)
+    check(0 < gap and gap**2 * 2**d <= T**2, "nontrivial joint gap bound")
+    check(gap == F(188521274563, 100000000000000), "reference gap fixture")
+    print("PASS", 2*N*N, "three-round GHZ experiments, exact joint gap =", gap)
+
+
+def main():
+    grid_counts()
+    separating_advice()
+    base_encryption()
+    right_instrument()
+    tuple_measurement()
+    hash_control()
+    prefix_tests()
+    quantum_histories(instrument, False)
+    quantum_histories(full_rank, True)
+    parameters()
+    growing_parameters()
+    check_lengths()
+    check_grid()
+    check_real_arithmetic()
+    check_hiding()
+    check_shifts()
+    check_toy_code()
+    check_prefixes()
+    print("PASS (exact finite checks only)")
+
+
+if __name__ == "__main__":
+    main()
