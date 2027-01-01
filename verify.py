@@ -9,6 +9,7 @@ from collections import Counter, defaultdict
 from fractions import Fraction as F
 from itertools import accumulate, combinations, product
 from math import ceil, factorial, isqrt
+from pathlib import Path
 from random import Random
 from typing import NamedTuple
 
@@ -526,8 +527,211 @@ def quantum_histories(instrument, entangled):
           % ("full rank" if entangled else "rank one", sizes))
 
 
+def check_parameter_source():
+    """Check the printed hypotheses independently of the numerical margins."""
+    path = Path(__file__).with_name("main.tex")
+    lines = path.read_text(encoding="utf-8").splitlines()
+    source = " ".join(" ".join(line.partition("%")[0] for line in lines).split())
+    # Line numbers identify the audited displays. Allow reflow, but require
+    # each formula in the manuscript itself, outside comments.
+    formulas = (
+        (576, r"\(n_X=Tn\), \(\ell=\lceil(1-2\xi)n\rceil\)"),
+        (579, r"\gamma&=2^{-14-\lceil\log T\rceil},& \alpha&=\xi/100,& d_0&=\alpha/8,\\"),
+        (580, r"\kappa&=d_0\gamma^{16},& \eta_0&=\kappa^4,& L&=\lceil 2/\kappa\rceil ."),
+        (584, r"\(N=100(L+3)\) and let \(P\) be the least power of two satisfying \(P^N\ge n\)."),
+        (587, r"m=P^{100},\quad b=P^4,\quad r=m/128,\quad d=P^{52},"),
+        (588, r"n_0=\lceil n/m^L\rceil m^L ."),
+        (590, r"\(r_1=\lfloor r/(2T)\rfloor\)"),
+        (591, r"\((P/2)^N<n\le P^N\)"),
+        (592, r"\(m^L/n<2^NP^{-300}\), and \(n_0/m^L>2^{-N}P^{300}\)"),
+        (692, r"\(q\ge 8(s_*+1)\gamma^{-40}\)"),
+        (694, r"\(q'\ge 8(1+\log q)\gamma^{-40}\)"),
+        (696, r"\(q(q')^2\) entries"),
+        (914, r"k=\ell+7m+Db,\quad \ell_C=\ell+2m+Db,"),
+        (1074, r"\(Q=(T-1)k+\lfloor\xi n\rfloor\)"),
+        (1078, r"\le\ein=2^{-P^3}."),
+        (1107, r"Fixed \(T\) & \(Tn,d\) & \(Tn,n,N\)"),
+        (1108, r"Growing \(T\) & \(Tn,d\) & \(Tn,n,130\)"),
+        (1113, r"\(p=P^4,\ t=p^4,\ s=p^9,\ \rowlen=(T+3)s\)"),
+        (1121, r"\(g<2t,\ (2t)^{g+1}\ge j_*\)"),
+        (1131, r"\(4t^2\,2^g(1+\lceil\log j_*\rceil)\le s\)"),
+        (1140, r"at least \(j+t\) against \(B\)"),
+        (1142, r"\(j_*\sqrt{2(A_*+1)2^{-t}}\)"),
+        (1143, r"\(2^{-t/3}\), equivalently \(3\log(2(A_*+1)j_*^2)\le t\)"),
+        (1287, r"\(p\le s,\ t\le s,\ \rowlen=(T+3)s\)"),
+        (1288, r"\(\max(n_X,d,\rowlen)\le A_*\), \(\max(k,\rowlen)\le j_*\)"),
+        (1295, r"least power of two \(q>4Tp\)"),
+        (1297, r"\(1\le i\le D_g=q^2\)"),
+        (1325, r"\(q_0=2T+4p(T+1)\)"),
+        (1326, r"\(C_*=2q_0+p+8(D_g+2)(T+1)\rowlen\)"),
+        (1330, r"assume \(q_0+p+1\le t/12\)"),
+        (1332, r"\min(n_X,d)\ge C_*+\rowlen+t,\qquad n_X\ge C_*+Q+k+t ."),
+        (1338, r"T(n_X+d)2^{-p}+2^{-p}+7\cdot40^{D_g}2^{-t/8}."),
+        (1436, r"\(D_g=O_T(p^2)\), so \(C_*=O_T(p+p^2s)=o(d)=o(m)\)"),
+        (1438, r"\(q_0+p+1\le t/12\) eventually. The final surplus"),
+        (1440, r"n_X-Q-k=T(n-k)-\lfloor\xi n\rfloor\ge (2T-1)\xi n-o(n)."),
+        (1444, r"T(n_X+d)2^{-p}+2^{-p}+7\cdot40^{D_g}2^{-t/8}\le 2^{-P^3},"),
+        (1446, r"\(D_g=O_T(P^8)\), \(t=P^{16}\)"),
+        (1872, r"b_0=(T-1)k+\alpha n ."),
+        (1887, r"2^{Db-\alpha n}I/q_0\le 2^{-d_0n_0}I/q_0 ."),
+        (1901, r"After at most \(P\) steps"),
+        (1904, r"\etail=2^{-P}+(1-\eta_0^{L+1})^P=2^{-\Omega(P)}"),
+        (1907, r"at most \((D+1)^P\) such"),
+        (1920, r"\(h_0=(T-1)k+\lceil4\alpha n\rceil\)"),
+        (1996, r"2Tm+h_0+P(m+b)\le Q"),
+        (2153, r"This increases \(q_0\) by one bit"),
+        (2192, r"\(T^{10}\le n\) choose the least power of two \(P\) with \(P^{130}\ge n\)"),
+        (2196, r"n_X&=Tn,& p&=P,& t&=P^{29},&s&=P^{59},\\"),
+        (2197, r"\rowlen&=(T+3)s,&d&=P^{114},&m&=P^{128},\\"),
+        (2198, r"\ell&=\lfloor Tn/(T+1)\rfloor-6m,& k&=\ell+5m,&\ell_C&=\ell+2m ."),
+        (2202, r"\(\Phi=\Lin,\ g=130\)"),
+        (2204, r"\(n>(P/2)^{130}\)"),
+        (2207, r"\(T\le P^{13}\), \(n_X\le P^{143}\), \((2t)^{131}\ge n_X\)"),
+        (2208, r"\(O(2^{130}(1+\log n)t^2)=o(s)\)"),
+        (2209, r"\(3\log(2(n_X+1)n^2)\le t\) eventually. Since \(q/2\le4Tp<q\)"),
+        (2210, r"\(D_g\le64P^{28}\), \(q_0=O(P^{14})\) and \(q_0+p+1\le t/12\)"),
+        (2211, r"\(C_*=O(P^{28+26+59})=O(P^{113})=o(d)\)"),
+        (2212, r"\(\rowlen-(T+1)s=2s\ge s+t\), and with \(Q=Tk\)"),
+        (2214, r"n_X-(T+1)k=(T+1)m+(Tn\bmod(T+1))."),
+        (2220, r"T(n_X+d)2^{-P}+2^{-P}+7\cdot40^{D_g}2^{-P^{29}/8} \le 2^{-P/2}"),
+        (2223, r"\(T(n_X+d)\le2P^{156}\) and \(\log(40^{D_g})=O(P^{28})\)"),
+    )
+    for line, formula in formulas:
+        check(source.count(formula) == 1,
+              f"{path} (R{line}): expected exactly one occurrence of {formula}")
+    print("manuscript: %d parameter formulas matched" % len(formulas))
+
+
+def transmission_cost(T, p, s, Dg, extra_flag=0):
+    # R1113, R1325-1326. Use the same expression for both horizons.
+    row = (T+3)*s
+    q0 = 2*T + 4*p*(T+1) + extra_flag
+    C_star = 2*q0 + p + 8*(Dg+2)*(T+1)*row
+    return row, q0, C_star
+
+
+class _Powers:
+    """Nonnegative sums of c*P**i, with exact coefficients and signed degrees."""
+    def __init__(self, *terms):
+        self.terms = terms
+
+    @staticmethod
+    def terms_of(x):
+        return x.terms if isinstance(x, _Powers) else ((x, 0),)
+
+    def __add__(self, other):
+        return _Powers(*self.terms, *self.terms_of(other))
+
+    def __mul__(self, other):
+        return _Powers(*((a*b, i+j) for a, i in self.terms
+                         for b, j in self.terms_of(other)))
+
+    __radd__ = __add__
+    __rmul__ = __mul__
+
+    def __pow__(self, exponent):
+        # Only pure powers are raised to potentially enormous exponents.
+        (a, i), = self.terms
+        assert a == 1
+        return _Powers((1, i*exponent))
+
+
+def fixed_bounds(T, xi):
+    """Check a sufficient range of R574-595 without allocating P or n."""
+    gamma_bits = 14 + lg(T)
+    gamma, alpha = F(1, 1 << gamma_bits), xi/100
+    d0 = alpha/8
+    kappa = d0 * gamma**16
+    eta0, L = kappa**4, ceil(2/kappa)
+    N = 100*(L+3)
+    # P = 2**z for any z >= z_min. In particular 2**N <= P,
+    # ceil(log n) <= N*z <= z**2 <= P and eta0**(L+1) >= P**(-1/4).
+    z_min = max(4096, 2*N, 4*(L+1)*lg(ceil(1/eta0)))
+    P = _Powers((1, 1))
+
+    def below(lhs, rhs):
+        # Divide by P**j. Each lower degree contributes at most c/2**z_min.
+        # Compare bit lengths instead of constructing that denominator.
+        (cap, j), = _Powers.terms_of(rhs)
+        terms = _Powers.terms_of(lhs)
+        assert all(c >= 0 and i <= j for c, i in terms)
+        slack = cap - sum(c for c, i in terms if i == j)
+        rest = sum(c for c, i in terms if i < j)
+        return slack > 0 and (not rest or lg(ceil(F(rest, slack))) < z_min)
+
+    # The least-power bracket (P/2)**N < n <= P**N gives 1/n < P**(1-N).
+    # Hence n0 < n + m**L <= 2n, and even a leaf has length > P**299.
+    inv_n = P**(1-N)
+    m, b, d, steps = P**100, P**4, P**52, P
+    r = F(1, 128)*m
+    n0_per_n = 1 + m**L * inv_n
+    assert below(n0_per_n, 2) and N-1-100*L == 299
+    assert d0 + L*kappa >= 2 and below(3*P, kappa*P**299)
+    assert below(3*P, (gamma/4)*m) and 8*gamma**8 + 12*gamma**4 <= gamma/4
+
+    # R691-715. For child length u, q <= 32*u*gamma**-40 and
+    # q' <= 16*(1+log q)*gamma**-40, with 1+log q <= 2P.
+    # Sum q*(q')**2 using sum(u) = L*n0/m. All ratios are upper bounds.
+    assert below(6 + 40*gamma_bits, P)
+    q_per_bit = 32 * gamma**-40
+    q_prime = 16 * (2*P) * gamma**-40
+    rows_per_n = L * n0_per_n * m**-1 * q_per_bit * q_prime * q_prime
+    masks_per_n = rows_per_n * b
+    assert below(rows_per_n, 1)
+    assert below(masks_per_n + d0*n0_per_n, alpha)        # R1887
+    ell_per_n = 1 - 2*xi + inv_n
+    k_per_n = ell_per_n + 7*m*inv_n + masks_per_n
+    Q_per_n = (T-1)*k_per_n + xi
+    assert below(ell_per_n + (d+2*m)*inv_n + masks_per_n, 1)
+    assert below(k_per_n, 1) and below(d*inv_n, 1)
+    # Cancel (T-1)k from h0 and Q. Pay one bit each for ceil and floor.
+    assert below(4*alpha + (2*T*m + steps*(m+b) + 2)*inv_n, xi)
+    assert below(inv_n, alpha)                            # 1+b0-h0+alpha*n < -alpha*n
+    # r1 = floor(r/(2T)) loses less than one bit. Bound both tag terms.
+    assert below(2*gamma*m + 4*b + 1, F(1, 2*T)*r)
+    assert below(gamma*m + F(3, 2)*b + P, F(1, 4)*m)
+
+    # R1107-1144. g_design=N, A_*=Tn, j_*=n. Use log n <= P
+    # and 2*(Tn+1)*n**2 <= 4*T*n**3 for the seeded-error test.
+    p = P**4
+    t, s = p**4, p**9
+    assert below(p, s) and below(t, s) and below(N, 2*t)
+    assert below(T*P**N, t**(N+1))
+    assert below(4*t*t*P*(1+P), s)
+    assert below(3*(2 + lg(T) + 3*P), t)
+
+    # p is a power of two, so the strict next power above 4Tp factors.
+    factor = power(4*T+1)
+    assert factor//2 <= 4*T < factor
+    q = factor*p
+    Dg = q*q
+    for flag in range(1 + int(T == 1)):  # also check R2152-2154
+        row, q0, C_star = transmission_cost(T, p, s, Dg, flag)
+        assert below(row*inv_n, 1) and below(12*(q0+p+1), t)
+        # R1332. d < Tn, and the second inequality is divided by n.
+        assert below(C_star + row + t, d)
+        assert below((C_star + t)*inv_n + Q_per_n + k_per_n, T)
+        # R1683, R1790 and R2011. C_star also covers the seed protocol.
+        assert below(C_star + s + r + 2*T*d + 2, F(1, 32)*m)
+        assert below(F(3, 2)*r + 2*T*d + 3 + 2*T + s, F(1, 32)*m)
+    assert below(4 + P, F(1, 6)*m)
+    assert below(steps*(1+P) + 2, F(1, 2)*P**3)          # D <= n
+    # R1444. Give half of 2**(-P**3) to each term, using d <= n.
+    assert below(lg(T*T+T+1) + P + 1 + P**3, p)
+    assert below(8*(lg(7) + lg(40)*Dg + 1 + P**3), t)
+
+
 def parameters():
-    # Finite algebra of the bounds. These are not proposed code lengths.
+    tested = 0
+    for T, xi in product(range(1, 65), (F(1, 32), F(1, 16), F(1, 8))):
+        fixed_bounds(T, xi)
+        tested += 1
+    assert tested == 192
+    print("fixed horizons: %d coupled symbolic bounds (C_* coefficient 8)" % tested)
+
+
+def synthetic_parameters():
+    # Original synthetic fixtures with independent lengths and four steps.
     tested = 0
     for t in range(1, 65):
         n = 1 << 30
@@ -552,9 +756,16 @@ def parameters():
     print("synthetic fixed-scale ledgers: %d" % tested)
 
 
+def conservative_growing_check(T, p, q0, Dg, row, C_star, short_budget, final_budget):
+    """Separate stress test using the original, larger coefficient."""
+    loss32 = 2*q0 + p + 32*(Dg+2)*(T+1)*row
+    assert loss32 - C_star == 24*(Dg+2)*(T+1)*row > 0
+    assert loss32 < short_budget and loss32 < final_budget
+
+
 def growing_parameters():
     # Check the growing-horizon powers with integer arithmetic.
-    count = 0
+    count = conservative = 0
     for power in (160, 165, 180, 192, 256, 271):
         p = 1 << power
         t, s, d, m = (p**i for i in (29, 59, 114, 128))
@@ -568,28 +779,37 @@ def growing_parameters():
                 ell = nx // (horizon + 1) - 6*m
                 k = ell + 5*m
                 assert 0 < ell and d + ell + 2*m < n
-                assert (2*t)**131 >= nx
-                grids = (1 << 130)*(n.bit_length()+1)
-                assert grids*(2*t)**2 <= s
+                assert horizon <= p**13 and nx <= p**143
+                assert 130 < 2*t and (2*t)**131 >= nx
+                assert 4*t*t*(1 << 130)*(1+lg(n)) <= s
+                # R1143, R2209. Compare ceil(log2(argument**3)) with integer t.
+                assert lg((2*(nx+1)*n**2)**3) <= t
                 q = 1 << (4*horizon*p).bit_length()
                 assert q > 0 and (q & (q-1)) == 0
                 assert q//2 <= 4*horizon*p < q
-                length = q*q
-                exchange = 2*horizon+4*p*(horizon+1)
-                assert 12*(exchange + p + 1) <= t
-                row = (horizon+3)*s
-                loss = 2*exchange + p + 32*(length+2)*(horizon+1)*row
-                assert row - (horizon+1)*s >= s+t
-                assert loss + row + t < d
-                assert nx - (horizon+1)*k > loss + t
+                Dg = q*q
+                assert Dg <= 64*p**28
+                row, q0, C_star = transmission_cost(horizon, p, s, Dg)
+                assert max(d, row) <= nx and max(k, row) <= n
+                assert 12*(q0+p+1) <= t and row - (horizon+1)*s == 2*s >= s+t
+                Q = horizon*k
+                assert nx-Q-k == (horizon+1)*m + nx % (horizon+1)
+                assert min(nx, d) >= C_star + row + t
+                assert nx >= C_star + Q + k + t
                 assert 2*horizon*d < m//100
+                # R2220. Each summand is below half the target 2**(-p/2).
+                assert horizon*(nx+d) <= 2*p**156
                 assert (horizon*(nx+d)).bit_length() + 3 < p//2
-                assert t//8 > 6*length + 8 + p
+                assert t//8 > 6*Dg + 8 + p
                 assert F(ell,n) > F(horizon,horizon+1)-F(1,2**100)
                 count += 1
+                conservative_growing_check(horizon, p, q0, Dg, row, C_star,
+                                           d-row-t, nx-(horizon+1)*k-t)
+                conservative += 1
     assert count == 240
-    print("growing horizons: %d integer size and exponent checks" % count)
-
+    assert conservative == 240
+    print("growing horizons: %d integer schedules (C_* coefficient 8)" % count)
+    print("conservative growing checks: %d (coefficient 32)" % conservative)
 
 
 def grid_counts():
@@ -1863,6 +2083,7 @@ def feedback():
 
 
 def check_statistical_and_crs():
+    check_parameter_source()
     grid_counts()
     separating_advice()
     base_encryption()
@@ -1873,6 +2094,7 @@ def check_statistical_and_crs():
     quantum_histories(instrument, False)
     quantum_histories(full_rank, True)
     parameters()
+    synthetic_parameters()
     growing_parameters()
     check_lengths()
     check_grid()

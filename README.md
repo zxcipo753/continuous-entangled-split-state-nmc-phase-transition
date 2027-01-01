@@ -2,7 +2,7 @@
 ## Statistical Capacity and a Post-Quantum Rate Separation
 
 **Qian Peng and Peiwei Wu** · [Correspondence](mailto:qianpeng@student.unimelb.edu.au)  
-Version 1.1.0 · [Concept DOI 10.5281/zenodo.25823446](https://doi.org/10.5281/zenodo.25823446)
+Version 1.1.1 (prior [v1.1.0](https://doi.org/10.5281/zenodo.25859565)) · [Concept DOI 10.5281/zenodo.25823446](https://doi.org/10.5281/zenodo.25823446)
 
 [Manuscript source](main.tex) · [Finite checks](verify.py) · [Citation](CITATION.cff) · [License](LICENSE)
 
@@ -54,6 +54,10 @@ The checks do not establish the general security proofs or test LWE hardness. Th
 
 The self-contained LaTeX manuscript uses standard packages and an inline bibliography. The [citation file](CITATION.cff) and [Zenodo metadata](.zenodo.json) retain the first release date. The package is distributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-Part I adapts the entropy tree, cipher, seeded extraction and spectral recovery arguments from Qian Peng and Peiwei Wu, [Near-Half-Rate Classical Split-State Non-Malleable Codes Against Arbitrary Entangled Quantum Tampering](https://doi.org/10.5281/zenodo.25820358), under CC BY 4.0. It develops the estimates for tuples of changed keys and stopped records in full. The authors’ [commuting-operator paper](https://doi.org/10.5281/zenodo.25821621) concerns a different model. The continuous experiments here use spatial tensor products and classical messages.
+Part I adapts the entropy tree, cipher, seeded extraction and spectral recovery arguments from Qian Peng and Peiwei Wu, [Near-Half-Rate Classical Split-State Non-Malleable Codes Against Arbitrary Entangled Quantum Tampering](https://doi.org/10.5281/zenodo.25820358), under CC BY 4.0. It develops the estimates for tuples of changed keys and stopped records in full. The authors’ [commuting-operator paper](https://doi.org/10.5281/zenodo.25821622) concerns a different model. The continuous experiments here use spatial tensor products and classical messages.
 
 The [quantum-message companion (v1.2.0)](https://doi.org/10.5281/zenodo.25841291) permits delivery of a quantum input at most once. Here a classical copy may recur. Part III, Section 3 compares the simultaneous list estimates, including the additional local report used for plaintext feedback.
+
+## Author contributions and use of AI
+
+Qian Peng and Peiwei Wu conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
