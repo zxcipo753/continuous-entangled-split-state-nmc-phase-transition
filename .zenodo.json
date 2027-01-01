@@ -2,7 +2,7 @@
   "title": "Continuous Split-State Non-Malleable Codes under Persistent Entanglement: Statistical Capacity and a Post-Quantum Rate Separation",
   "upload_type": "publication",
   "publication_type": "preprint",
-  "description": "First released on 2026-12-31 (Concept DOI: 10.5281/zenodo.25823446); revised on 2027-01-01 to add the finite-length balanced converse, balanced statistical capacity 1/(T+1) under exponentially bounded Schmidt rank or o(n) entanglement entropy, and plain-model zero-CRS LWE rate approaching 1/2 for each prescribed polynomial horizon. The message and both shares are classical. Two noncommunicating laboratories retain their shares and quantum memory. The observer sees the decoded record through the first rejection. For fixed T, the statistical capacity over all allocations is 1/(T+1), attained in the limit on shares of lengths Tn and n. A uniform family reaches relative rate 1 − o(1) for growing T with T^10 ≤ n. For equal n-bit shares and fixed T ≥ 2, the new lower bound uses a finite, non-polynomial-time table search. It applies to mixtures with initial Schmidt rank at most floor(2^(n(T−1)/(2(T+1)))) per pure component or average pure-component entanglement entropy o(n). Without either restriction, balanced capacity remains between 1/(2T) and 1/(T+1). Stopping also on the first accepted replacement permits balanced statistical rates approaching 1/2 for every polynomial horizon. Under post-quantum decisional LWE with polynomial modulus, two balanced constructions achieve λ/(2(λ+1)) with rejection alone. A fresh public common reference string permits one length schedule for every polynomial horizon. In the plain model the length grows with the prescribed polynomial budget L(λ) and covers all T ≤ L(λ). A single schedule covering every polynomial T in the plain model remains open. Both computational simulations include a retained quantum reference and efficient causal plaintext feedback.",
+  "description": "First released on 2026-12-31 as v1.0.0 (10.5281/zenodo.25823447), revised on 2027-01-01 as v1.1.0. The concept DOI is 10.5281/zenodo.25823446. Two noncommunicating laboratories retain their classical shares and quantum memory. The observer sees the decoded record through the first rejection. Benedek Blackthorn (December 22, 2026, 10.5281/zenodo.25493976, §17.5, pp. 83–87) established the classical equal-share batch and marker-feedback capacities 1/(T+1) and 1/(2T) at zero communication, the leading balanced redundancy bound, and the signed-cell and random-table coloring arguments. Here statistical laboratories learn only whether to continue. Against arbitrary spatial entanglement the supremum over allocations is 1/(T+1) at fixed T, approached on shares of lengths Tn and n with arbitrarily small fixed slack. A separate uniform family reaches relative rate 1 − o(1) for growing T with T^10 ≤ n. For equal shares and fixed T ≥ 2 this revision gives a finite necessary inequality for every positive integer split and balanced capacity 1/(T+1) under a Schmidt rank bound of floor(2^(n(T−1)/(2(T+1)))) per pure component or a specified sublinear bound on average pure-component entanglement entropy. A finite, inefficient table search covers strategies selected after publication. Unrestricted balanced capacity remains between 1/(2T) and 1/(T+1). Stopping also at the first accepted replacement permits balanced rates approaching 1/2 for every polynomial horizon. Under post-quantum decisional LWE, two balanced codes achieve λ/(2(λ+1)), approaching 1/2, with rejection alone, a retained quantum reference and efficient causal feedback of expanded plaintexts. With a fresh public CRS one schedule covers every polynomial horizon, and the displayed rate uses a payload of λ times the per-share overhead. In the plain model zero CRS bits suffice for each prescribed polynomial budget L(λ), with lengths depending on L and one code for all T ≤ L(λ).",
   "creators": [
     {
       "name": "Peng, Qian",
@@ -16,6 +16,23 @@
   "version": "1.1.0",
   "publication_date": "2026-12-31",
   "license": "cc-by-4.0",
+  "related_identifiers": [
+    {
+      "identifier": "10.5281/zenodo.25493976",
+      "relation": "cites",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.25820358",
+      "relation": "cites",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.25841291",
+      "relation": "cites",
+      "scheme": "doi"
+    }
+  ],
   "keywords": [
     "continuous non-malleable codes",
     "split-state tampering",

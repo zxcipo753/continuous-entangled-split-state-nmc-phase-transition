@@ -1,6 +1,6 @@
 cff-version: "1.2.0"
 type: software
-message: "Please cite this work when using the manuscript source or the verification program."
+message: "Please cite version 1.1.0 (revised January 1, 2027) when using this source or verifier. The DOI covers all versions. The December 31, 2026 release is v1.0.0 (10.5281/zenodo.25823447)."
 title: "Continuous Split-State Non-Malleable Codes under Persistent Entanglement: Statistical Capacity and a Post-Quantum Rate Separation"
 authors:
   - family-names: Peng
@@ -11,6 +11,37 @@ authors:
     given-names: Peiwei
     orcid: "https://orcid.org/0009-0008-3096-1669"
 version: "1.1.0"
+doi: "10.5281/zenodo.25823446"
 date-released: "2026-12-31"
 license: CC-BY-4.0
 repository-code: "https://github.com/zxcipo753/continuous-entangled-split-state-nmc-phase-transition"
+references:
+  - type: article
+    authors:
+      - family-names: Blackthorn
+        given-names: Benedek
+    title: "Optimal-Length Two-Source and Strong Sumset Extractors at Polylogarithmic Entropy"
+    date-published: "2026-12-22"
+    doi: "10.5281/zenodo.25493976"
+    section: "17.5"
+    start: 83
+    end: 87
+    notes: "Theorem 17.2, Proposition 17.3 and Corollary 17.4 give the classical bounds, signed-cell comparison and random-table argument."
+  - type: article
+    authors:
+      - family-names: Peng
+        given-names: Qian
+      - family-names: Wu
+        given-names: Peiwei
+    title: "Near-Half-Rate Classical Split-State Non-Malleable Codes Against Arbitrary Entangled Quantum Tampering"
+    version: "1.0.0"
+    doi: "10.5281/zenodo.25820358"
+  - type: article
+    authors:
+      - family-names: Peng
+        given-names: Qian
+      - family-names: Wu
+        given-names: Peiwei
+    title: "Continuous Split-State Non-Malleable Codes for Quantum Messages: Statistical capacity and a computational phase transition"
+    version: "1.2.0"
+    doi: "10.5281/zenodo.25841291"

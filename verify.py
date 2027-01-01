@@ -8,7 +8,7 @@ from bisect import bisect_right
 from collections import Counter, defaultdict
 from fractions import Fraction as F
 from itertools import accumulate, combinations, product
-from math import ceil, factorial
+from math import ceil, factorial, isqrt
 from random import Random
 from typing import NamedTuple
 
@@ -326,9 +326,28 @@ def tuple_measurement():
           " zero last projection, common normalization" % n_interfere)
 
 
+def inverse_sqrt_bounds(a):
+    """Certify R <= A^(-1/2) <= R + delta I for a positive 2 by 2 matrix."""
+    grid = 1 << 32
+
+    def root_floor(x):
+        return F(isqrt(x.numerator * grid**2 // x.denominator), grid)
+
+    # For t = sqrt(det A), A^(-1/2) = sqrt(tr A + 2t) (A + tI)^(-1).
+    # Round the scalar down and the shift up, then verify both bounds
+    # by squaring in the common eigenbasis. All tests use exact fractions.
+    t = root_floor(determinant(a))
+    r = scale(root_floor(tr(a) + 2*t), inverse(add(a, scale(t + F(1, grid), I))))
+    delta = F(1, 1 << 20)
+    assert le(ZERO, r) and times(a, r) == times(r, a)
+    assert le(congruence(a, r), I)
+    assert le(I, congruence(a, add(r, scale(delta, I))))
+    return r, delta
+
+
 def hash_control():
     # Four tuple labels and all 8 by 2 binary linear hashes.
-    # Group hashes by kernel. Compute the second moment of M-P exactly.
+    # The bucket at j is j XOR ker(f), so group the maps by kernel.
     kernels = Counter()
     for a, b in product(range(256), repeat=2):
         kernels[tuple(i for i, x in enumerate((0, a, b, a ^ b)) if x == 0)] += 1
@@ -337,18 +356,27 @@ def hash_control():
     tau = F(1, 16)
     for j in range(4):
         moment = ZERO
+        labeled_upper = ZERO
         collision = ZERO
         for kernel, count in kernels.items():
             s = add(*(P[j ^ i] for i in kernel))
             prob = F(count, 65536)
             collision = add(collision, scale(prob, sub(s, P[j])))
-            m = times(s, inverse(add(s, scale(tau, I))))
+            a = add(s, scale(tau, I))
+            m = times(s, inverse(a))
             assert le(scale(1/(1+tau), P[j]), m) and le(m, I)
             diff = sub(m, P[j])
             moment = add(moment, scale(prob, times(diff, diff)))
+            # For B = A^(-1/2), the labeled error Gram matrix is
+            # M + P_j - P_j B - B P_j. Each cross term costs at most delta.
+            r, delta = inverse_sqrt_bounds(a)
+            cross = times(P[j], r)
+            upper = sub(add(m, P[j], scale(2*delta, I)), add(cross, transpose(cross)))
+            labeled_upper = add(labeled_upper, scale(prob, upper))
         assert collision == scale(F(1, 256), sub(scale(2, I), P[j]))
         assert le(moment, scale(F(1, 64), I))
-    print("hash: 65536 maps, four labels, unlabeled mean square <= I/64")
+        assert le(labeled_upper, scale(F(1, 64), I))
+    print("hash: 65536 maps, four labels, labeled and unlabeled mean squares <= I/64")
 
 
 SAME, BOT, END = "S", "!", "."
@@ -1377,7 +1405,11 @@ def capacity():
         cnt += 1
     print("finite ceiling cases", cnt)
     print("n=96, error=2^-16, (T, max integer message bits allowed by the balanced converse)")
-    print([(T, cap_ceiling(96, T, F(1, 65536)).bit_length()-1) for T in range(2, 9)])
+    ceilings = [(T, cap_ceiling(96, T, F(1, 65536)).bit_length()-1) for T in range(2, 9)]
+    # Blackthorn, section 17.5, at zero communication and error 2^-16.
+    for T, m in ceilings:
+        assert m + 1 == 1 + (2*96 + 8 - 2*16)//(T+1)
+    print(ceilings)
 
 
 def plain_parameters():
@@ -1592,39 +1624,47 @@ def mm(A, B):
     return (a*e+b*g, a*f+b*h, c*e+d*g, c*f+d*h)
 
 
+def rank_floor(num, den):
+    """Return floor(2**(num/den)) by descending integer Newton iteration."""
+    target = 1 << num
+    d = 1 << ceil_div(num, den)
+    while True:
+        candidate = ((den-1)*d + target//d**(den-1))//den
+        if candidate >= d:
+            break
+        d = candidate
+    assert d**den <= target < (d+1)**den
+    return d
+
+
+def check_rank_budget(T, n, K, d):
+    # Take u = 1/n and round both logarithms up in the sufficient condition.
+    N = 1 << n
+    q1 = 2*T+1
+    r1 = 64*d*n*n+d
+    W = 2*d*d*lg(1+24*n)+2*N*(T*r1*n+2*r1*d*lg(1+24*n))
+    assert N*N > 12*q1*q1*K*n*n*(lg(4*q1*K*K*n)+(K+1)**T+W)
+
+
 def rank_checks():
-    # A rational sufficient condition for the sufficient rank bound, rounding up both logarithms.
     scales = 0
     for T, n in product(range(2, 13), (256, 512, 1024, 2048)):
-        N = 1 << n
         ell = (2*n-4*lg(n))//(T+1)
         K = 1 << ell
-        q1 = 2*T+1
         c = F(T-1, 4*(T+1))
-        d = 1 << (n*c.numerator//c.denominator)
-        r1 = 64*d*n*n+d
-        W = 2*d*d*lg(1+24*n)+2*N*(T*r1*n+2*r1*d*lg(1+24*n))
-        assert N*N > 12*q1*q1*K*n*n*(lg(4*q1*K*K*n)+(K+1)**T+W)
+        num, den = n*c.numerator, c.denominator
+        rounded = 1 << (num//den)
+        exact = rank_floor(num, den)
+        assert rounded <= exact < 2*rounded
+        check_rank_budget(T, n, K, rounded)
+        check_rank_budget(T, n, K, exact)
         assert 1+2*c < F(2*T, T+1)
         scales += 1
 
     endpoint = 0
     for T, n in product(range(2, 13), (1024, 2048, 4096)):
-        N = 1 << n
         K = 1 << (2*n//(T+1)-7*lg(n))
-        q1 = 2*T+1
-        # Descending integer Newton iteration for the endpoint rank.
-        num, den = n*(T-1), 2*(T+1)
-        d = 1 << ceil_div(num, den)
-        while True:
-            candidate = ((den-1)*d+(1 << num)//d**(den-1))//den
-            if candidate >= d:
-                break
-            d = candidate
-        assert d**den <= 1 << num < (d+1)**den
-        r1 = 64*d*n*n+d
-        W = 2*d*d*lg(1+24*n)+2*N*(T*r1*n+2*r1*d*lg(1+24*n))
-        assert N*N > 12*q1*q1*K*n*n*(lg(4*q1*K*K*n)+(K+1)**T+W)
+        check_rank_budget(T, n, K, rank_floor(n*(T-1), 2*(T+1)))
         endpoint += 1
 
     # Check conditional centering for a graph with repeated and self submissions.
@@ -1681,7 +1721,7 @@ def rank_checks():
                 squares[j] += diff2[j]
         assert tuple(a/4**size for a in sums) == I
         assert tuple(a*size/4**size for a in squares) == I
-    print("rank-bounded scales", scales, "rank endpoints", endpoint,
+    print("interior scales (rounded exponent and exact root)", scales, "rank endpoints", endpoint,
           "dependency graphs", graphs, "POVM sizes", 4)
 
 
@@ -1812,10 +1852,12 @@ def feedback():
             counts[i] += int(result[i])
         tested += 1
     assert min(counts) > 0
-    # Exhaust all two-row binary fingerprints on a nonzero 6-bit difference.
+    # Count one-row zeros and check the independent two-row product count
+    # against all ordered pairs, including identical rows.
     for diff in range(1, 64):
-        parity_zero = [a for a in range(64) if bin(a & diff).count('1') % 2 == 0]
-        assert len(parity_zero)**2 * 4 == 64**2
+        parity = [bin(a & diff).count('1') % 2 for a in range(64)]
+        zero_pairs = sum(x == y == 0 for x, y in product(parity, repeat=2))
+        assert zero_pairs == parity.count(0)**2 == 64**2//4
     print("feedback/reference cases", tested, "nonzero off-diagonal", counts[0],
           "with full success", counts[1])
 

@@ -76,10 +76,13 @@ while retaining their original inputs, quantum memory and entanglement.
 An observer sees the whole decoded record up to the first rejection.
 With perfect correctness and deterministic decoding, statistical
 capacity over share allocations is \(1/(T+1)\) for each fixed horizon
-\(T\). Explicit codes on \((Tn,n)\) attain this supremum and reach
-relative rate \(1-o(1)\) for \(T\to\infty\) with \(T^{10}\le n\).
+\(T\), extending Blackthorn's classical balanced batch rate to
+arbitrary spatial entanglement. Explicit codes on \((Tn,n)\) approach
+this supremum with arbitrarily small fixed slack. A separate family
+reaches relative rate \(1-o(1)\) for \(T\to\infty\) with \(T^{10}\le n\).
 For two \(n\)-bit shares, fixed \(T\ge2\) and \(K\) messages, a
-finite converse gives \(2n-(T+1)\log K\ge 2\log(1/\eps)-O_T(1)\)
+converse for every positive integer split refines Blackthorn's bound
+\(2n-(T+1)\log K\ge 2\log(1/\eps)-O_T(1)\)
 at positive rate and vanishing error \(\eps\).
 Balanced capacity is \(1/(T+1)\) for initial Schmidt rank at most
 \(\lfloor 2^{n(T-1)/(2(T+1))}\rfloor\) per pure component or average
@@ -120,12 +123,35 @@ classical string. Quantum-message codes such as those of Boddu, Goyal,
 Jain and Ribeiro~\cite{BGJR} protect a different payload. We make no
 claim about continuous non-malleability for quantum messages.
 
+\paragraph{Classical results and scope of this paper.}
+Benedek Blackthorn's December 22, 2026 preprint
+(\doi{10.5281/zenodo.25493976}) predates our first release.
+Section~17.5 of that work~\cite[pp.~83--87, Theorem~17.2,
+Proposition~17.3 and Corollary~17.4]{Blackthorn} treats two equal
+classical words. For fixed \(T\) and zero communication it gives
+batch capacity \(1/(T+1)\) and capacity \(1/(2T)\) with feedback
+of marked reports. The coefficient
+two in the logarithmic error cost, the signed product-cell argument
+and the greedy \((2T+1)\)-coloring of the random table's dependency
+graph are also due to Blackthorn.
+
+Theorem~\ref{thm:it} extends the capacity result to arbitrary share
+allocations and spatially entangled laboratories. It gives explicit codes on
+\((Tn,n)\) for fixed \(T\) and a uniform construction for growing
+\(T\) with \(T^{10}\le n\). For equal shares we give an exact
+necessary inequality for every positive integer split and control
+entangled strategies chosen after the table is published under the
+stated rank or entropy bounds. Our computational separation in the
+plain model uses zero CRS bits and approaches rate \(1/2\) under
+decisional LWE for each prescribed polynomial horizon bound.
+
 \paragraph{Revision of January 1, 2027.}
-The first release was dated December 31, 2026. This revision adds the
-finite-length balanced converse, balanced achievability under two
-bounds on initial entanglement, and the plain-model construction for
-a prescribed polynomial horizon. Sections~\ref{sec:finite}--\ref{sec:rank}
-and Part~III give the new arguments.
+Version 1.0.0 of December 31, 2026 (\doi{10.5281/zenodo.25823447})
+contained what are now Theorems~\ref{thm:it}, \ref{thm:first}
+and~\ref{thm:comp}.
+Version 1.1.0 adds Sections~\ref{sec:finite}--\ref{sec:rank} on equal
+shares and Part~III on the plain model. The concept DOI for all
+versions is \doi{10.5281/zenodo.25823446}.
 
 \paragraph{Rates and experiments.}
 The denominator counts the bits in both shares, including padding.
@@ -141,10 +167,10 @@ call available. Write \(r_\lambda=\lambda/(2(\lambda+1))\) and
 \toprule
 Guarantee & Shares & Calls & Rate\\
 \midrule
-Statistical, all dimensions & \((Tn,n)\) & Fixed \(T\) & \(1/(T+1)\)\\
+Statistical, all dimensions & \((Tn,n)\) & Fixed \(T\) & \(1/(T+1)\) (sup.)\\
 Statistical, all dimensions & \((Tn,n)\) & \(T\to\infty,\ T^{10}\le n\) &
 \((1-o(1))/(T+1)\)\\
-Statistical, checked padding & \((n,n)\) & Fixed \(T\ge2\) & \(1/(2T)\)\\
+Statistical, checked padding & \((n,n)\) & Fixed \(T\ge2\) & \(1/(2T)\) (sup.)\\
 Statistical, rank or entropy bound & \((n,n)\) & Fixed \(T\ge2\) & \(1/(T+1)\)\\
 Statistical, first replacement & \((n,n)\) & Every polynomial \(H\) &
 \(\ge 1/2-\xi\)\\
@@ -155,9 +181,11 @@ Decisional LWE, plain model & \((n,n)\) & \(T\le L(\lambda)\) & \(r_\lambda\)\\
 \end{tabular*}
 \end{center}
 
-The first four rows give asymptotic rates. For example, at \(T=2\)
-the optimum over allocations is \(1/3\), with lengths \(2n,n\).
-Padding to equal lengths and checking the extra zeros gives \(1/4\).
+The first four rows give asymptotic rates. In rows one and three,
+the supremum is over families as the fixed rational slack \(\xi\)
+decreases to zero. At \(T=2\) these families approach \(1/3\) on
+lengths \(2n,n\) and \(1/4\) after checked padding to equal lengths.
+The latter gives a lower bound on balanced capacity.
 In general the dimension-independent bounds for fixed \(T\ge2\) are
 \[
             \frac1{2T}\le C_{\rm bal}(T)\le\frac1{T+1}.
@@ -174,18 +202,21 @@ rational in \((0,1/2)\).
 In the last two rows \(r_\lambda=1/2-1/(2(\lambda+1))\) exceeds
 the statistical upper limit for every fixed \(T>1\) and sufficiently
 large \(\lambda\). The common reference string (CRS) in Part~II is
-public and freshly sampled. In Part~III the encoder needs no setup.
+public and freshly sampled. The rate shown for that row uses
+\(k=\lambda H\), where \(H\) is the overhead per share.
+In Part~III the encoder needs no setup.
 Its guarantee holds for each prescribed polynomial budget \(L(\lambda)\).
 The budget is chosen before the block length. A single fixed block
 length schedule covering arbitrary polynomial \(T\) in the plain
-model remains open. Section~\ref{sec:budget-limit} and
-\texttt{OBSTRUCTION.md}, \S~B, explain both uses of the budget.
+model remains open. Section~\ref{sec:budget-limit} explains both uses
+of the budget.
 
 \paragraph{Prior results on rate and joint outputs.}
 Cheraghchi and Guruswami~\cite{CG} established classical split-state
 capacity \(1/2\) for one use. Chattopadhyay, Goyal and Li~\cite{CGL}
-studied classical one-to-many codes. Aggarwal, Boddu and Jain~\cite[Appendix A,
-Definitions 15--16 and Theorem 4]{ABJ} already simulate the \emph{joint}
+studied classical one-to-many codes. Aggarwal, Boddu and Jain~\cite[Theorems
+1--4 and Appendix~A, Definitions~15--16]{ABJ} give one-use codes
+against entangled tampering and already simulate the \emph{joint}
 vector of decoded messages under two local isometries with shared
 entanglement. Their parameters include \(t=n^{\Omega(1)}\) outputs and
 \(n^{\Omega(1)}\) message bits in two \(n\)-bit states. Their definition
@@ -194,6 +225,25 @@ an online efficient simulator or a test with a retained quantum reference.
 With only a continuation signal, we too can represent local operations
 by a pair of list-producing channels followed by stopping. We ask how
 the payload scales with the prescribed list length.
+
+\paragraph{Batch reports, feedback and rejection.}
+Blackthorn~\cite[\S~17.5, Corollary~17.4]{Blackthorn} obtains
+\((1-\alpha)/(T+1)\) in a batch and \((1-\alpha)/(2T)\) with feedback
+when the communication in each direction divided by the word length
+tends to \(\alpha<1\). Both experiments retain the original pair.
+The comparison uses independent uniform words, marks exact returns
+and decodes changed pairs. A rejection can occur inside the list.
+With feedback even the marker and a rejection may inform later maps.
+
+Here the statistical laboratories learn only whether to continue.
+At zero communication, fix the classical coins and supply continuation
+at every step to generate a batch. Stopping the marked list at the
+first rejection and filling its suffix with \(\bot\) is common
+postprocessing. Averaging the coins therefore transfers classical
+batch achievability. The converse for the more informative view
+requires a separate argument for our unmarked records, given in
+Sections~\ref{sec:count} and~\ref{sec:finite}. The checked-padding
+rate \(1/(2T)\) here is a lower bound with survival signals alone.
 
 \paragraph{Continuous tampering.}
 Faust, Mukherjee, Nielsen and Venturi~\cite{FMNV} studied continuous
@@ -213,20 +263,44 @@ and the original classical inputs remain available throughout.
 Aggarwal et al.~\cite{ADNOP} give information-theoretic continuous
 security with eight states and self-destruction. With two states the
 dependence of the length on the horizon matters in Part~I.
-Ostrovsky, Persiano, Venturi and Visconti~\cite{OPVV} give a classical
-plain-model continuous split-state construction from one-to-one one-way
-functions. Dachman-Soled and Kulkarni~\cite{DK} study assumption
-bounds, including a one-bit two-state construction and a multi-bit
-four-state CRS construction. Continuous non-malleable secret sharing
+Continuous non-malleable secret sharing
 also imposes access and privacy conditions. Brian, Faonio and
 Venturi~\cite{BFV} study threshold sharing with joint tampering within
 fixed blocks and capacity in terms of the threshold and block size.
 Our denominator is total storage and there is no separate threshold
 privacy requirement.
 
+\paragraph{What a computational query reveals.}
+Ostrovsky, Persiano, Venturi and Visconti (OPVV)~\cite[Definitions~3--4
+and Theorems~1, 3]{OPVV} give a classical plain-model construction
+from one-to-one one-way functions. Their two-challenge experiment
+returns the same special symbol whenever the decoding equals
+\emph{either} challenge message, even on a changed encoding. Other
+valid answers are returned literally and rejection is absorbing.
+In Parts~II and III a copy is expanded to the actual message before
+feedback. A literal stays visible even if it equals that message.
+
+Dachman-Soled and Kulkarni (DK)~\cite{DK} use a CRS in both positive
+results from injective one-way functions, for one bit in two states
+and for multiple bits in four states. Their no-CRS lower bound
+concerns black-box reductions to falsifiable assumptions for a
+one-bit two-state code~\cite[Definitions~1--4, 6--7 and Theorem~5]{DK}.
+Their central querier chooses local functions on the original words
+adaptively and can learn exact equality or the entire valid changed
+codeword. A decoded message alone cannot distinguish an unchanged
+pair from another encoding of that message or recover the submitted
+strings. Theorem~\ref{thm:plain} permits
+efficient causal feedback of the expanded plaintext prefix and
+exposes neither equality flags nor submitted codewords. DK's
+reduction lower bound therefore gives no impossibility for this
+interface. The full changed-word observations in~\cite{AKO,Ven}
+also differ from decoded feedback.
+
 Coretti, Faonio and Venturi~\cite[Theorem 1(ii) and Sections 3.2
 and 5.1]{CFV} already achieve classical adaptive rate \(1/2\) in
-the CRS model. Their compiler duplicates an authenticated ciphertext
+the CRS model. Their real oracle returns decoded answers, and their
+ideal oracle expands a copy before replying~\cite[Definition~2,
+Fig.~1]{CFV}. Their compiler duplicates an authenticated ciphertext
 and checks equality. The inner simulation uses agreement on a unique
 candidate message. The ACNS rate-half theorem assumes non-interactive
 zero knowledge (NIZK) and collision-resistant hash functions. The
@@ -239,17 +313,28 @@ errors (LWE) alone we obtain straight-line simulation for persistent
 entangled polynomial-time devices, with no NIZK, random oracle or
 rewinding. The joint test can use an untouched quantum reference.
 
-\paragraph{One-use techniques and other comparisons.}
-The following preprints serve only for comparison and attribution.
-We prove all the estimates we use from this line of work.
-Wang and Tan~\cite{WT} give one-use setup-free codes of total length
-\(2k+O(k/\log k)\) for \(k\)-bit messages against separate classical
-functions. Boddu~\cite{Boddu} gives one-use rates approaching \(1/5\)
-with unequal shares and \(1/8\) after balancing for prescribed messages,
-and uses a uniform-ciphertext comparison with a second moment bound.
+\paragraph{One-use coding.}
+For separate classical functions Wang and Tan~\cite[version~1,
+received December 26]{WT} give setup-free codes of total length
+\(2k+O(k/\log k)\) for \(k\)-bit messages. Their December 31 revision,
+\emph{Capacity of Statistically Non-Malleable Threshold Secret Sharing},
+gives \(k+O(\log^6 k)\) bits per share under individual tampering
+at error at most \(k^{-\log k}\). Taking threshold and share count
+both two gives total length \(2k+O(\log^6 k)\).
 Venturi~\cite{Ven} gives constant rate in \emph{three} split states
 with a public prime, exponentially many non-persistent queries and
 disclosure of tampered codewords.
+
+Batra, Boddu and Jain~\cite[Theorems~1, 4, 7 and Corollary~3]{BBJ}
+give a two-state randomness encoder of rate approaching \(1/2\) and
+a two-state code of rate approaching \(1/5\) for a \emph{uniform}
+classical message under entangled tampering. Generating the randomness
+and averaging over a uniform message are different from encoding
+each prescribed message with one simulator for all messages.
+Boddu~\cite[Theorem~12 and Corollaries~23--24]{Boddu} obtains this
+last guarantee by adding fresh padding before a keyed permutation.
+The one-use rates approach \(1/5\) with unequal shares and \(1/8\)
+after balancing.
 
 Our one-use codes~\cite{PW,PWC} approach one half without setup. The
 first treats arbitrary spatial entanglement, the second commuting
@@ -261,6 +346,34 @@ distributed under \href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}
 We give the estimates in full. Protecting a list requires separating
 one input from several others, controlling a tuple of key labels
 and comparing all its coordinates with a common normalization.
+
+\paragraph{Quantum extraction and simultaneous changes.}
+De, Portmann, Vidick and Renner~\cite{DPVR} analyze Trevisan's
+weak-design construction with quantum side information. Boddu, Jain
+and Kapshikar~\cite[Lemmas~1--2 and Theorems~4--5]{BJK} develop
+quantum alternating extraction and simultaneous tampering guarantees.
+Aggarwal, Boddu and Jain~\cite[Appendix~A]{ABJ} use one-to-many
+extraction for coding. Batra, Boddu and Jain~\cite[Algorithms~1--3
+and Theorem~8]{BBJ} use unequal input lengths and a correlation
+breaker with advice. We give the estimates for our specific reports
+and transmission orders in Sections~\ref{sec:inner} and~\ref{sec:short}.
+
+\paragraph{Quantum-message companion.}
+Batra, Boddu and Jain~\cite[Theorem~5 and Corollary~1]{BBJ} also
+encode a quantum message in three shares for one use. Our separate
+paper~\cite{PWQ} studies repeated submissions from one quantum encoding.
+Its version 1.0.0 gives fixed-horizon statistical capacity \(1/(T+1)\)
+in diamond norm against commuting laboratories and a computational
+construction with public setup. Its December 31 version 1.2.0
+already gives a two-share construction for a prescribed polynomial
+bound without setup, approaching rate \(1/2\) at equal lengths
+when only one share carries qubits. There the laboratories learn
+only liveness, submissions are consumed, and the simulator can deliver the input
+at most once among possibly entangled replacements. Here a classical
+copy may recur and computational feedback may include plaintexts.
+The companion credits version 1.0.0 of this paper for the separating
+advice and public-CRS simulation. Section~\ref{sec:short} compares
+the companion's simultaneous list estimate with ours.
 
 \paragraph{Comparing a whole record.}
 For the asymmetric code in Part~I the hard case occurs when every
@@ -275,13 +388,16 @@ amplitudes. The general argument uses just over \(T-1\) key lengths
 for any one test. For growing \(T\), sacrificing another fraction
 \(1/(T+1)\) of the payload lets us report every changed key at once.
 
-For equal shares we refine the converse by adding two signs to
-each product cell and averaging over pairs of messages. The matching
-rate under a rank bound comes from a random decoder table. A copy
-mark makes a repeated submission of the input cell independent of
-its color. This lets us control the other dependencies by a graph
-of bounded out-degree. We then approximate the strategies for one
-event at a time.
+For equal shares we start from Blackthorn's signed cells and random
+table~\cite[pp.~85--87, Proposition~17.3]{Blackthorn}. We refine
+the occupancy estimate by averaging over message pairs and coupling
+the two marginals separately. In the table argument the exact-return
+marker removes self-dependence, allowing Blackthorn's greedy
+\((2T+1)\)-coloring. Auxiliary samples of joint lists let us apply
+this argument to fixed quantum laws. We then reduce the number of
+POVM outcomes for one event at a time and take a simultaneous metric
+net over states and labeled measurements. This order permits the
+strategy to depend on the published table.
 
 In Part~II we index the successful prefixes by sequences of
 equal public headers. For a fixed sequence, acceptance factors into two
@@ -296,6 +412,18 @@ We sum over possible short keys along a successful prefix. Given
 those keys, each laboratory can compute its trial feedback locally.
 A short linear fingerprint checks agreement of the long headers
 in the proof. The number of key lists depends on the horizon.
+
+\paragraph{Notation across parts.}
+In Part~I, \(L\) denotes a left share or the tree depth, \(H\) a
+first-replacement horizon or an extractor row length, and \(H(J,o)\)
+a predicate. The right seed length \(d\) becomes a Schmidt rank in
+Section~\ref{sec:rank}. The tuple hash has \(h_0\) bits and the
+cipher estimate uses \(\lambda=2^{-m/6}\).
+In Parts~II and III, \(\lambda\) is the security parameter.
+Part~II uses \(L\) for a Taylor order, \(H\) for overhead per share,
+\(H_0\) for the original header and \(d\) for the number of terms
+per shifted inner product. Part~III uses \(L\) for the horizon
+budget, \(H_*\) for overhead and \(H_0\) for an extractor row length.
 
 \part{Statistical capacity}
 \section{Experiments and the counting converse}\label{sec:experiment}
@@ -369,6 +497,10 @@ The same code works for all polynomial \(H\).
 \end{theorem}
 
 \subsection{A converse for arbitrary allocations}\label{sec:count}
+We use Blackthorn's observation~\cite[\S~17.5, pp.~85--86]{Blackthorn}
+that fixing an opposite input lets each side report local labels
+outside a set of target messages. We account for rejected pairs
+and unequal lengths through the two line counts below.
 We prove the upper bound using only the unmarked premise. Correctness
 makes the nonempty \(S_i\) pairwise disjoint. A row fixes the left
 index, a column the right. Let \(v,h\) be the maximum numbers of
@@ -1020,6 +1152,12 @@ test. It gives no guarantee for the simultaneous release of the reports.
 
 \subsection{Seeded maps}\label{sec:seeded}
 
+We use the weak-design and overlap truth-table argument for quantum
+side information of De et al.~\cite[Proposition~4.4 and Theorem~4.6]{DPVR}.
+The polynomial grids, linear last map and rank repair follow our
+one-use construction~\cite[\S~4.1]{PW}. We give the bounds for
+the longer input \(n_X=Tn\) and the row length needed for a list.
+
 Put \(p=P^4,\ t=p^4,\ s=p^9,\ H=(T+3)s\).
 We give a seeded map \(\Ext_j\) with \(s\) seed bits for inputs of
 length at most \(n_X\) and output length \(j\le n\). A single output
@@ -1083,6 +1221,11 @@ has size at most \(2^s 2^{n_X-k}\). This proves \eqref{eq:density}
 for a final key of the form \(\Lin(X,S)\).
 
 \subsection{Transferring a seed between laboratories}\label{sec:transfer}
+
+The alternating extraction and communication estimates originate
+in~\cite[Lemmas~1--2]{BJK}. We use the purification argument
+of~\cite[\S~4.2]{PW}, keeping the full opposite laboratory and
+accounting explicitly for the distance to the entropy witness.
 
 For normalized states let \(\dpur\) be the minimum Euclidean
 distance of unit purifications in a common enlarged space.
@@ -1185,6 +1328,15 @@ before the messages. The block bound applies, and redoing Bob's
 local work preserves the distance.
 
 \subsection{The key recursion}\label{sec:keymap}
+The advice-controlled extraction steps follow the approach
+of~\cite[Algorithms~1--3]{BBJ} and the single-change recursion
+of~\cite[\S\S~4.3--4.4]{PW}. Compare also the simultaneous
+two-source guarantee of~\cite[Theorem~5, Definitions~22--23]{BJK},
+where at each index one side changes with certainty. Here equality
+can vary with the outcomes. We keep both flags, separate the honest
+advice from all changed advice at a common coordinate, and charge
+only one chosen report on the changed keys in \eqref{eq:inner}.
+
 Let \(\pref_i\) keep the first \(i\) bits. In the field of \(p\)-bit
 words form
 \[
@@ -1385,6 +1537,12 @@ such tests and \(1\le h\le T\), by
 \end{equation}
 
 \subsection{Choosing the seed list before the ciphertext}
+The uniform-ciphertext comparison, smoothing and factorization of
+the right operation follow Boddu~\cite[Lemmas~11, 13--14]{Boddu}
+and their one-use implementation in~\cite[\S~5.2]{PW}. Here the
+first operation outputs an entire seed list. One continuation
+accounts for all returned ciphertexts and private memory jointly.
+
 For analysis, mix the right history channel with probability
 \(\zeta=2^{-Td}\) with uniform \(Y'\) and fixed valid-format remaining
 fields. Removing this mixture will cost at most \(\zeta\) per law.
@@ -1420,6 +1578,14 @@ To use this fact we first have to prevent the weights, which can be
 exponentially large, from multiplying the error in \eqref{eq:inner}.
 
 \subsection{Normalization and unchanged inputs}\label{sec:normalization}
+
+Boddu~\cite[Lemmas~15--16, Theorem~17 and Lemma~18]{Boddu}
+factors the positive scaling, bounds its disturbance and obtains a
+second moment from permutation fibers. We use the cipher incidence
+estimate and bounded deficit argument of~\cite[\S\S~3.2, 5.3]{PW}.
+Equation~\eqref{eq:moment} supplies the moment here. We keep the
+mass defect \(e\) explicit because the all-changed substate may
+change mass under weighting.
 
 Consider any second POVM with \(C\)-marginals \(Q_C\le K_0 I/N_C\),
 possibly including a dummy outcome. Keep the classical \(y,y'\) blocks
@@ -1479,6 +1645,13 @@ For a test reading \(K\), undoing normalization yields the weighted
 product experiment.
 
 \subsection{When all required keys fit in the report}\label{sec:spare}
+Boddu's comparison retains the recomputed key on a
+change~\cite[\S~4.3]{Boddu}. The single-use argument~\cite[\S\S~4--6]{PW}
+uses a short report, a spectral cut and coherent recovery of a label.
+Here the report can hold \(T-1\) complete changed keys. For a full
+list of \(T\) changes we will need a common normalization across
+coordinates and recovery of tuple labels.
+
 For the full continuation \(R\) we have \(e=0\) on the whole state.
 Normalize, apply \eqref{eq:inner} for one report and undo normalization
 on the independent-key state. A test reading \(K,F\), the report,
@@ -1690,8 +1863,9 @@ Every test here ignores the dummy.
 
 \subsection{Testing a single equation}
 Fix a coordinate \(j\) and a tree index \(i\) in \(J_j\).
-Write \(z,c\) for its seed and mask. Let \(D_{z,c}\) be a substate
-on a \(q_0\)-dimensional subspace with
+Write \(z,c\) for its seed and mask. Let \(D_{z,c}\) be the positive
+blocks of a single indexed substate on a \(q_0\)-dimensional subspace,
+with total trace \(\sum_{z,c}\tr D_{z,c}\le1\) and
 \(\sum_c D_{z,c}\le 2^{-m+\gamma m}I/q_0\) for every \(z\).
 The probability of a \emph{nondummy outcome of the unweighted
 branch \(B^{V^j}\)} satisfying \(t'_{j,i}=c+E(x'_j,z)\) is at most
@@ -2112,16 +2286,45 @@ loss from checked padding.
 
 \section{A finite-length converse for equal shares}\label{sec:finite}
 
-A count of occupied cells can miss substantial differences in the
-probabilities inside them. To keep track of the masses, refine each
-product cell with a sign on each side. This costs a factor of two
-in each bin alphabet. In exchange we can bound the error in terms
-of the actual support sizes, even for nonuniform encoders.
-
 Throughout Sections~\ref{sec:finite}--\ref{sec:rank} take \(T\ge2\),
 \(n_L=n_R=n\), \(N=2^n\), and \(K=K_*\). The notation for the supports
 \(S_i\), the laws \(P_i\) and the maximum line counts \(h,v\) is that
 of Section~\ref{sec:count}. Only rejection stops the run.
+
+\paragraph{The earlier bound for powers of two.}
+At zero communication Blackthorn~\cite[\S~17.5, Theorem~17.2 and
+the one-to-many discussion on p.~86]{Blackthorn} gives the batch
+inequality \((T+1)(m-1)+2b\le2n+8\) for \(m\) message bits and
+error at most \(2^{-b}\) in the marked model, with \(m,T,b\ge2\).
+Here \(b\) temporarily denotes an integer error exponent.
+The discussion on p.~86 allows a joint literal/copy simulator for
+a total decoder when \(b\ge4\).
+
+To see why the leading bound also applies here, take \(K=2^m\ge8\)
+and \(\eps\le2^{-b}\) for an integer \(b\ge4\). By \eqref{eq:d1}
+a richest row and column each contain at least
+\((7/8)(K-1)\ge3K/4\) labels. Reserve \(K/2\) common labels for
+reports and the other half for targets. Representatives on these
+lines implement every required label report with certain acceptance.
+On such records a copy would give a target. Restriction to literal
+lists over the reserved alphabet therefore gives one subprobability
+law overlapping each target law by at least \(1-\eps\). This gives
+both the prefix support comparison and the pairwise \(2\eps\)
+bound of~\cite[pp.~85--86]{Blackthorn}, even with rejection elsewhere.
+For general large \(K\), keep \(2^{\lfloor\log K\rfloor}\) messages
+and map other accepted literals to one retained literal, preserving
+copies and rejection. Rounding down \(\log K\) and \(\log(1/\eps)\)
+costs \(O_T(1)\) in the redundancy. Thus the earlier argument
+already gives the leading term \(2\log(1/\eps)\).
+
+\paragraph{Finite refinement.}
+Blackthorn's signed-cell method~\cite[p.~85]{Blackthorn} spends one
+bit on each side for independent signs and uses the fourth-moment
+factor \(9\) and absolute-moment factor \(1/3\) below. Our refinement
+keeps the integer bin sizes for each positive split \(a+b=T\) and
+allows the actual line counts. We evaluate occupancy at an encoder
+sample, extend the estimate off its support and couple the two
+marginals separately between two applications of Jensen's inequality.
 
 \begin{theorem}[Finite balanced converse]\label{thm:finite}
 Suppose \eqref{eq:ordinary} holds at error \(\eps\) even just for
@@ -2272,12 +2475,16 @@ Here \(K_{\max}\le N^2\) is the largest integer passing
 For each split \(M\) is nonincreasing once \(r\ge2\), which justifies
 binary search. These numbers are necessary ceilings. Achievability
 at those lengths would require a separate construction.
+For comparison, Blackthorn's displayed dyadic bound above gives
+\(\lfloor1+168/(T+1)\rfloor\), one bit higher in each column.
+This compares the stated inequalities without optimizing either proof.
 
 \section{Two tests based on product partitions}\label{sec:partitions}
 
 The line queries of Section~\ref{sec:count} read a local label at
-each position. We give two constructions for observations of this
-form to isolate what the partition argument alone can imply.
+each position, as in Blackthorn's converse~\cite[pp.~85--86]{Blackthorn}.
+We give two constructions for observations of this form to isolate
+what the partition argument alone can imply.
 Neither observation includes the final private memories. General
 tampering, where the decoder uses both submitted words at every
 position, is treated in Section~\ref{sec:rank}.
@@ -2411,6 +2618,10 @@ compatible with the counting exponent. In a general \(T\)-call
 experiment each list can have \(N^T\) possible values. The number
 of outputs of a \emph{joint} decoder does not give the required
 bounds on the two local alphabets.
+Blackthorn's explicit classical batch codes~\cite[Corollary~17.4]{Blackthorn}
+give every positive rate below these same odd and even thresholds
+at zero communication for full classical reports. The field estimate
+here covers entangled instruments with the specified local label bounds.
 
 \section{Balanced capacity with bounded initial entanglement}\label{sec:rank}
 
@@ -2455,6 +2666,14 @@ error at most \(6u\) for initial rank at most \(d\) if
 \end{equation}
 
 \subsection{Concentration for a fixed strategy}
+For fixed classical maps the random table, exact-return marker,
+greedy \((2T+1)\)-coloring and conditioning outside each color class
+are Blackthorn's argument~\cite[\S~17.5, Proposition~17.3,
+pp.~86--87]{Blackthorn}. We first extend that calculation by sampling
+joint lists separately at each input. Uniformity over the quantum
+strategies chosen after publication will require the subsequent
+event-specific reduction of POVMs and a simultaneous net.
+
 Independently assign each cell \(z\) a uniform color \(D_z\) among
 the \(K\) messages. The decoder returns the color on every cell, so
 all \(T\) calls are live. The comparison draws a uniform cell in
@@ -2660,7 +2879,7 @@ overlap at most \(d/D\) with a maximally entangled vector of rank
 support. A normalized truncation attains equality. The error at a
 preassigned cutoff can approach one. This limitation of the proof
 leaves the unrestricted balanced capacity between \(1/(2T)\) and
-\(1/(T+1)\). See also \texttt{OBSTRUCTION.md}, \S~A.
+\(1/(T+1)\).
 
 \clearpage
 \part{A horizon-independent rate with a public CRS}
@@ -2723,10 +2942,19 @@ test \(F\) the absolute difference of its acceptance probabilities on
 \]
 is negligible in \(\lambda\), averaging over setup. Brackets denote
 external expansion. Literal equality with \(m\) leaves a literal
-unchanged. When the initial resources are independent of \(m\), the
-unexpanded template law for survival-only feedback is independent of
-\(m\). With correlated preparation the simulator uses only its
-prescribed inputs and receives no additional access to \(m\).
+unchanged.
+
+With survival-only feedback, fix all public inputs, including \(P\)
+and the schedules. For fixed strategies the marginal law of the
+unexpanded template then depends only on the joint state supplied to
+the simulator. It is the same for any messages with the same conditional
+joint input state. Unconditional independence follows when all public
+and private simulator inputs are jointly independent of \(m\).
+Independence of the laboratory systems alone does not suffice when
+preparation may choose \(m\) using \(P\). Correlated preparation is
+covered by the joint comparison above, with no separate message
+input to the simulator. With plaintext feedback, later template
+symbols may depend on \(m\) through earlier expanded replies.
 
 Under the advice-bearing assumption this includes arbitrary fixed
 message sequences, nonuniform circuits and polynomial quantum advice
@@ -3696,11 +3924,23 @@ to prove Proposition~\ref{prop:short}.
 
 \section{Extraction with changed keys and a local report}\label{sec:short}
 
-The alternating computation of Section~\ref{sec:inner} can use
-two equal input lengths here. A short final key leaves room to
-report every changed key along with the extra local bits needed
-in Section~\ref{sec:trial}. We give the parameters, the transmission
-order and the resulting error explicitly.
+Simultaneous comparison with many changed outputs already appears
+in~\cite[Theorem~5]{BJK} and~\cite[Appendix~A]{ABJ}. A close variant
+is the simultaneous list lemma in our quantum-message
+companion~\cite[version~1.2.0, Part~IV, \S~28]{PWQ}. There a label is part
+of each input triple. An unchanged triple produces a marker, and
+all other function values are kept jointly with the right laboratory's
+remaining algebra in the commuting model.
+
+Here Proposition~\ref{prop:short} uses two equal-length classical
+inputs in the spatial model. It keeps both local equality flags,
+all changed keys, the right residual system and \(R\), together
+with one arbitrary \(pL\)-bit left report for the header comparison
+of Section~\ref{sec:trial}. We prove this form directly by adapting
+the weak designs and alternating computation of
+Section~\ref{sec:inner}~\cite{DPVR,BJK,BBJ,PW}. The short final
+key leaves room for the full list and the report before delivery
+of the honest final seed.
 
 \subsection{Seeded maps for the new lengths}
 Retain \eqref{eq:plain-lengths}. Put
@@ -3949,7 +4189,7 @@ The rate formula cancels \(H_*\), but the construction still uses it.
 A single fixed block length schedule \(n(\lambda)\) covering arbitrary
 polynomial \(T\), including polynomials of the resulting \(n\), remains
 open in the plain model. Two separate estimates explain this
-restriction (see \texttt{OBSTRUCTION.md}, \S~B).
+restriction.
 
 First, separating advice uses \(Q^2\) positions with \(Q>4Lp\), and
 \eqref{eq:plain-surplus} pays for changed rows, seeds, keys and a
@@ -3980,8 +4220,12 @@ two-row mask cases. A separate Horner evaluation checks the offsets
 before masking. A complex Bell calculation gives \(269/6760\) with
 the transpose and \(1421/6760\) without it. The tuple example checks
 the ordered decomposition and a common normalization. The hash
-example checks the \emph{second}, unlabeled inequality in
-\eqref{eq:coherenthash}. It does not certify labeled recovery.
+example checks both inequalities in \eqref{eq:coherenthash} for
+four labels and all \(65\,536\) binary linear maps from two to eight
+bits, grouped by kernel. It computes the unlabeled error operator
+exactly and encloses the inverse square root between rational
+matrices for the labeled comparison. Both mean squared error operators are
+bounded by \(I/64\) in this example.
 
 For each of two four-call Bell examples the program enumerates 256
 pairs of histories and compares the \emph{aggregated} stopped laws
@@ -3997,11 +4241,16 @@ and error margins.
 
 For Sections~\ref{sec:finite}--\ref{sec:rank}, the program checks
 520 signed cells, exact bin occupancies, 1,203 line-count vectors and
-264 finite ceiling cases. It tests the classical partition inequality
+264 finite ceiling cases, including the seven one-bit improvements
+over the displayed dyadic bound in Section~\ref{sec:finite}.
+It tests the classical partition inequality
 at 44 parameter choices, 22 exact Gram tables and 16 Bell-state
-partition experiments. It checks \eqref{eq:rank-budget} at 44
-interior scales and 33 endpoints using integer roots, along with
-729 dependency graphs including self submissions and the second
+partition experiments. At 44 interior scales with
+\(c=(T-1)/(4(T+1))\) it checks \eqref{eq:rank-budget} both for
+\(2^{\lfloor cn\rfloor}\) and for \(\lfloor 2^{cn}\rfloor\).
+The latter and all 33 endpoint ranks use integer roots verified by
+adjacent powers. The program also checks 729 dependency graphs
+including self submissions and the second
 moment \eqref{eq:frame} for a noncommuting family of effects.
 
 For Part~II, 531 parameter values test length and sampling budgets.
@@ -4021,8 +4270,10 @@ sampling, integer Taylor weights, graph intersections, 392 advice
 triples and \(4\,095\) nonzero ciphertext differences for a small
 field tag. In 384 three-round cases a direct recursion on the quantum
 reference agrees with the sum over local trials and consecutive
-prefix differences. The program also enumerates two-bit fingerprints
-of nonzero six-bit differences. These small examples use a toy key
+prefix differences. For each nonzero six-bit difference the program
+counts the 32 binary rows of zero parity. Independence gives \(32^2\)
+colliding ordered pairs, which it checks by enumerating all \(64^2\)
+row pairs, including repeated rows. These small examples use a toy key
 and decoder. The large asymptotic codewords are never allocated.
 
 These are finite checks of formulas and examples. The asymptotic
@@ -4039,7 +4290,7 @@ Divesh Aggarwal, Naresh Goud Boddu, and Rahul Jain.
 Quantum secure non-malleable codes in the split-state model.
 \emph{IEEE Transactions on Information Theory} \textbf{70}(1),
 349--371, 2024. \doi{10.1109/TIT.2023.3328839}.
-Appendix numbering refers to \href{https://arxiv.org/abs/2202.13354}{arXiv:2202.13354}.
+Numbering refers to \href{https://arxiv.org/abs/2202.13354v3}{arXiv:2202.13354v3}.
 
 \bibitem{ADNOP}
 Divesh Aggarwal, Nico D\"ottling, Jesper Buus Nielsen, Maciej Obremski,
@@ -4056,16 +4307,37 @@ Published in \emph{TCC 2017}, Part II, LNCS \textbf{10678},
 319--343. Springer, 2017. \doi{10.1007/978-3-319-70503-3_10}.
 Definition and theorem numbers refer to the ePrint version.
 
+\bibitem{BBJ}
+Rishabh Batra, Naresh Goud Boddu, and Rahul Jain.
+Quantum secure non-malleable randomness encoder and its applications.
+\emph{IEEE Transactions on Information Theory} \textbf{71}(4),
+2698--2725, 2025. \doi{10.1109/TIT.2025.3545283}.
+Numbering refers to \href{https://arxiv.org/abs/2308.07340v1}{arXiv:2308.07340v1}.
+
+\bibitem{Blackthorn}
+Benedek Blackthorn.
+Optimal-Length Two-Source and Strong Sumset Extractors at
+Polylogarithmic Entropy.
+Zenodo, version 1.0.0, December 22, 2026.
+\doi{10.5281/zenodo.25493976}.
+See \href{https://zenodo.org/records/25493976/files/polylogarithmic-extractors.pdf\#page=83}{\S~17.5,
+pp.~83--87}, Theorem~17.2, Proposition~17.3 and Corollary~17.4.
+
 \bibitem{BGJR}
 Naresh Goud Boddu, Vipul Goyal, Rahul Jain, and Jo\~ao Ribeiro.
 Split-state non-malleable codes and secret sharing schemes for quantum messages.
 In \emph{TCC 2024}, Part II, LNCS \textbf{15365}, 60--93.
 Springer, 2025. \doi{10.1007/978-3-031-78017-2_3}.
 
+\bibitem{BJK}
+Naresh Goud Boddu, Rahul Jain, and Upendra Kapshikar.
+Quantum secure non-malleable extractors.
+\href{https://arxiv.org/abs/2109.03097v5}{arXiv:2109.03097v5}, 2024.
+
 \bibitem{Boddu}
 Naresh Goud Boddu.
 Rate \(1/5\) non-malleable codes against entangled split-state tampering.
-\href{https://arxiv.org/abs/2609.39589}{arXiv:2609.39589}, 2026.
+\href{https://arxiv.org/abs/2609.39589v1}{arXiv:2609.39589v1}, 2026.
 
 \bibitem{BFV}
 Gianluca Brian, Antonio Faonio, and Daniele Venturi.
@@ -4097,6 +4369,14 @@ Dana Dachman-Soled and Mukul Kulkarni.
 Upper and lower bounds for continuous non-malleable codes.
 In \emph{PKC 2019}, LNCS \textbf{11442}, 519--548. Springer, 2019.
 \doi{10.1007/978-3-030-17253-4_18}.
+Numbering refers to \href{https://eprint.iacr.org/2018/517}{IACR ePrint 2018/517}.
+
+\bibitem{DPVR}
+Anindya De, Christopher Portmann, Thomas Vidick, and Renato Renner.
+Trevisan's extractor in the presence of quantum side information.
+\emph{SIAM Journal on Computing} \textbf{41}(4), 915--940, 2012.
+\doi{10.1137/100813683}.
+Numbering refers to \href{https://arxiv.org/abs/0912.5514v3}{arXiv:0912.5514v3}.
 
 \bibitem{DPW}
 Stefan Dziembowski, Krzysztof Pietrzak, and Daniel Wichs.
@@ -4137,13 +4417,22 @@ In \emph{CRYPTO 2018}, LNCS \textbf{10993}, 608--639. Springer, 2018.
 Qian Peng and Peiwei Wu.
 Near-Half-Rate Classical Split-State Non-Malleable Codes Against
 Arbitrary Entangled Quantum Tampering.
-Zenodo, 2026. \doi{10.5281/zenodo.25820358}.
+Zenodo, version 1.0.0, December 31, 2026. \doi{10.5281/zenodo.25820358}.
 
 \bibitem{PWC}
 Qian Peng and Peiwei Wu.
 Near-Half-Rate Classical Split-State Non-Malleable Codes Under
 Commuting-Operator Tampering.
 Zenodo, 2026. \doi{10.5281/zenodo.25821621}.
+
+\bibitem{PWQ}
+Qian Peng and Peiwei Wu.
+Continuous Split-State Non-Malleable Codes for Quantum Messages:
+Statistical capacity and a computational phase transition.
+Zenodo, December 31, 2026.
+Version 1.0.0, \doi{10.5281/zenodo.25829527}.
+Version 1.2.0, \doi{10.5281/zenodo.25841291}.
+Section numbers refer to version 1.2.0.
 
 \bibitem{Reg}
 Oded Regev.
@@ -4158,7 +4447,11 @@ Continuously non-malleable codes in three split states.
 
 \bibitem{WT}
 Xukun Wang and Hu Tan.
-Explicit non-malleable codes achieving capacity in the split-state model.
-\href{https://eprint.iacr.org/2026/3647}{IACR ePrint 2026/3647}, 2026.
+Explicit Non-Malleable Codes Achieving Capacity in the Split-State Model.
+\href{https://eprint.iacr.org/archive/versions/2026/3647}{IACR ePrint
+2026/3647, version~1}, received December 26, 2026.
+Revised December 31, 2026 as
+\href{https://eprint.iacr.org/2026/3647}{Capacity of Statistically
+Non-Malleable Threshold Secret Sharing}, version~2.
 \end{thebibliography}
 \end{document}
