@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Exact finite examples for continuous split-state coding.
 
-All inputs are reproducible public fixtures. No external packages or data.
-The computations concern arithmetic and identities, not cryptographic hardness.
+Run with Python 3.9 or newer, with assertions enabled. All examples use
+public data and standard library arithmetic. They do not test LWE hardness.
 """
 from bisect import bisect_right
 from collections import Counter, defaultdict
 from fractions import Fraction as F
-from itertools import accumulate, product
+from itertools import accumulate, combinations, product
 from math import ceil, factorial
 from random import Random
 from typing import NamedTuple
@@ -1233,7 +1233,594 @@ def check_prefixes():
     print("PASS", 2*N*N, "three-round GHZ experiments, exact joint gap =", gap)
 
 
-def main():
+# Balanced statistical bounds and the plain-model construction.
+
+
+def ceil_div(x, y):
+    return -(-x // y)
+
+
+def lg(x):
+    assert x > 0
+    return (x - 1).bit_length()
+
+
+def power(x):
+    return 1 << lg(x)
+
+
+def signed_cells():
+    # One nonuniform law per label. The central cell of the table is unused.
+    grid = ((0, 1, 2), (0, -1, 2), (2, 0, 1))
+    points = [(i, j) for i in range(3) for j in range(3) if grid[i][j] >= 0]
+    labels = {z: grid[z[0]][z[1]] for z in points}
+    weights = {z: 1 + (5*z[0] + 7*z[1]) % 9 for z in points}
+    totals = [sum(weights[z] for z in points if labels[z] == i) for i in range(3)]
+    signs = list(product((-1, 1), repeat=3))
+    bins = list(product(range(2), repeat=3))
+    checked = 0
+    for i, j in combinations(range(3), 2):
+        supp = [z for z in points if labels[z] in (i, j)]
+        denom = totals[i] * totals[j]
+        d = {z: weights[z] * (totals[j] if labels[z] == i else -totals[i])
+             for z in supp}
+        assert sum(d.values()) == 0 and sum(map(abs, d.values())) == 2*denom
+        for lbin, rbin in product(bins, repeat=2):
+            cells = defaultdict(list)
+            for a, b in supp:
+                cells[lbin[a], rbin[b]].append((a, b))
+            for cell in cells.values():
+                S = sum(d[z]**2 for z in cell)
+                assert sum(abs(d[z]) for z in cell)**2 <= len(cell)*S
+                m1 = m2 = m4 = 0
+                for sl, sr in product(signs, repeat=2):
+                    parts = defaultdict(int)
+                    for a, b in cell:
+                        parts[sl[a], sr[b]] += d[a, b]
+                    val = abs(sum(s*t*u for (s, t), u in parts.items()))
+                    assert val <= sum(abs(u) for u in parts.values())
+                    m1 += val
+                    m2 += val**2
+                    m4 += val**4
+                count = len(signs)**2
+                assert m2 == count*S and m4 <= 9*count*S*S
+                assert 9*m1*m1 >= count**2*S
+                checked += 1
+        for U, V in ((1, 2), (2, 1), (2, 2), (3, 2), (2, 3)):
+            sums = Counter()
+            for lb in product(range(U), repeat=3):
+                for rb in product(range(V), repeat=3):
+                    freq = Counter((lb[a], rb[b]) for a, b in supp)
+                    for a, b in supp:
+                        sums[a, b] += freq[lb[a], rb[b]]
+            for a, b in supp:
+                A = sum(x == a for x, _ in supp)
+                B = sum(y == b for _, y in supp)
+                expect = 1 + F(A-1, V) + F(B-1, U) + F(len(supp)-A-B+1, U*V)
+                assert F(sums[a, b], (U*V)**3) == expect
+    # The positive-part line estimate for arbitrary supports, including empty lines.
+    vectors = 0
+    for N in (2, 3, 4, 6):
+        for K in range(2, 6):
+            for vec in product(range(N+1), repeat=K):
+                if sum(vec) > N:
+                    continue
+                val = sum(max(0, x+y-1) for x, y in combinations(vec, 2))
+                assert val <= (K-1)*(N-1)
+                vectors += 1
+    print("signed cells", checked, "line-count vectors", vectors)
+
+
+def best_m(n, T, K, eps):
+    N = 1 << n
+    raw = (1-2*eps)*(K-1)
+    r = ceil_div(raw.numerator, raw.denominator)-2
+    if r < 2:
+        return None
+    choices = []
+    for a in range(1, T):
+        U, V = r**a//2, r**(T-a)//2
+        M = 1 + F(2, K)*(F(N-1, U)+F(N-1, V)+F((N-1)**2, U*V))
+        M2 = 1 + F(2*((N-1)*(U+V-2) + N*N-1), K*U*V)
+        assert M == M2
+        if K >= 16 and eps <= F(1, 8) and a == T//2:
+            assert 2*r >= K and 3*U >= r**a and 3*V >= r**(T-a)
+            D = 1+6*(2**a+2**(T-a))+18*2**T
+            assert M <= D*(1+F(N*N, K**(T+1)))
+        choices.append(M)
+    return min(choices)
+
+
+def cap_compatible(n, T, K, eps):
+    # Fast cross-multiplied form. Check the rational implementation at the boundary.
+    a, b = eps.numerator, eps.denominator
+    r = ceil_div((b-2*a)*(K-1), b)-2
+    if r < 2:
+        return True
+    width = (1 << n)-1
+    for i in range(1, T//2+1):
+        U, V = r**i//2, r**(T-i)//2
+        denom = K*U*V
+        if 100*a*a*(denom+2*width*(U+V+width)) < b*b*denom:
+            return False
+    return True
+
+
+def cap_ceiling(n, T, eps):
+    lo, hi = 1, (1 << (2*n))+1
+    while hi-lo > 1:
+        mid = (hi+lo)//2
+        if cap_compatible(n, T, mid, eps):
+            lo = mid
+        else:
+            hi = mid
+    assert cap_compatible(n, T, lo, eps)
+    for K in (lo, hi):
+        M = best_m(n, T, K, eps)
+        assert cap_compatible(n, T, K, eps) == (M is None or 100*eps**2*M >= 1)
+    if hi <= (1 << (2*n)):
+        assert not cap_compatible(n, T, hi, eps)
+    D = 1+6*(2**(T//2)+2**(T-T//2))+18*2**T
+    if lo >= 16 and eps <= F(1, 8) and 200*D*eps**2 <= 1:
+        assert lo**(T+1) <= 200*D*eps**2*2**(2*n)
+    return lo
+
+
+def capacity():
+    cnt = 0
+    for n, T, j in product((3, 4, 9, 31, 96, 224), range(2, 13), (4, 8, 16, 32)):
+        eps = F(1, 2**j)
+        K = cap_ceiling(n, T, eps)
+        if n <= 4:
+            ok = [x for x in range(1, 2**(2*n)+1) if cap_compatible(n, T, x, eps)]
+            assert ok == list(range(1, K+1))
+        cnt += 1
+    print("finite ceiling cases", cnt)
+    print("n=96, error=2^-16, (T, max integer message bits allowed by the balanced converse)")
+    print([(T, cap_ceiling(96, T, F(1, 65536)).bit_length()-1) for T in range(2, 9)])
+
+
+def plain_parameters():
+    tests = 0
+    for lam in (*range(16, 81), 127, 128, 129, 256, 1023, 1024, 4097):
+        r = lg(lam)
+        V = 2**r
+        w = 8*r
+        h = lam*w
+        B = V**2
+        assert 4*lam <= 2*h
+        assert 2*B+1 <= 2**(2*r+2)
+        assert 2*h-4*lam*(2*r+2) == 8*(r-1)*lam
+        assert B//2-1 >= 4*lam
+        assert lg(4*lam*(2*B+2)) <= 2*lam
+        b = 4*lam**2*w+3*h+2*V
+        for L in (1, 2, 3, 9, lam, lam**2, lam**5, lam**11):
+            p = power(max(4096, 128*(L+1)*(b+1)))
+            N = p**24
+            t, s = p**6, p**14
+            H = (L+3)*s
+            Q = power(4*L*p+1)
+            D = Q**2
+            q0 = 2*L+4*p*(L+1)
+            assert 4*L*p < Q <= 8*L*p and D <= 64*p**4
+            assert H <= 2*p**15 and b <= H < N <= (2*t)**5
+            assert 64*t*t*(1+lg(H)) <= s
+            assert 12*(q0+p+1) <= t and H-(L+1)*s == 2*s >= s+t
+            budget = 2*q0+p+8*(D+2)*(L+1)*H+L*(b+p)+H+t
+            assert budget < 4096*p**20 <= N
+            # Integer exponents suffice. No enormous powers of two are allocated.
+            assert 3*lg(2*(N+1)*H*H) <= t
+            assert lg(2*L*N+1) <= p//2-1 and 3+6*D+p//2+1 <= t//8
+            assert (L+1)*b+lg(L)+2 <= p//4    # bound the prefix comparison by 2^(-p/4)
+            k = lam*(N+V)
+            n = k+N+V
+            assert F(k, 2*n) == F(lam, 2*(lam+1))
+            assert ceil_div(k, h)*h >= k > (ceil_div(k, h)-1)*h
+            assert ceil_div(k, V)*V >= k
+            if lam == 16 and L == 2:
+                print("length example", dict(b=b, p=p, share_length_bit_length=n.bit_length(), rate=str(F(k, 2*n))))
+            tests += 1
+    print("plain-model parameter cases", tests)
+
+
+def sample_index(weights, count, index):
+    word = []
+    S = sum(weights)
+    for j in reversed(range(count)):
+        step = S**j
+        for digit, weight in enumerate(weights):
+            if index < weight*step:
+                word.append(digit)
+                index //= weight
+                break
+            index -= weight*step
+        else:
+            raise AssertionError("index out of range")
+    return tuple(word)
+
+
+def sampling():
+    for weights in ((2, 0, 3), (1, 3, 1), (4, 1, 2)):
+        S = sum(weights)
+        for m in range(1, 5):
+            pos = 0
+            for word in product(range(len(weights)), repeat=m):
+                width = 1
+                for d in word:
+                    width *= weights[d]
+                for i in range(pos, pos+width):
+                    assert sample_index(weights, m, i) == word
+                pos += width
+            assert pos == S**m
+            for bits in (4, 9):
+                grid = 1 << bits
+                counts = Counter(sample_index(weights, m, u*S**m//grid) for u in range(grid))
+                for word in product(range(len(weights)), repeat=m):
+                    width = 1
+                    for d in word:
+                        width *= weights[d]
+                    assert abs(F(counts[word], grid)-F(width, S**m)) <= F(1, grid)
+    # Actual even Taylor sum at the smallest parameter via integer Horner evaluation.
+    lam, B = 16, 256
+    k = 4*B
+    den = (2*B)**k * factorial(k)
+    assert 2**(4*lam)*B**(k+1) < 2**(k+1)*factorial(k+1)
+    W = []
+    for z in range(B+1):
+        num, d = 1, 1
+        for j in range(k, 0, -1):
+            d *= 2*B*j
+            num = d-z*z*num
+        assert d == den and num >= 0
+        W.append((num << (4*lam))//d)
+    assert W[0] == 2**64 and W == sorted(W, reverse=True) and W[-1] == 0
+    print("sampler checked, positive weights at lambda=16", 2*sum(x > 0 for x in W)-1)
+
+
+def mul(a, b, mod):
+    v = 0
+    top = 1 << (mod.bit_length()-1)
+    while b:
+        if b & 1:
+            v ^= a
+        a <<= 1
+        if a & top:
+            a ^= mod
+        b >>= 1
+    return v
+
+
+def poly(blocks, x, mod):
+    out = 0
+    for c in blocks[::-1]:
+        out = mul(out, x, mod) ^ c
+    return out
+
+
+def finite_fields():
+    # Any fixed isomorphic field suffices for the degree bounds. Moduli x^4+x+1
+    # and x^6+x+1 are also checked directly by the nonzero multiplication tables.
+    for size, mod in ((16, 19), (64, 67)):
+        for a in range(1, size):
+            assert len({mul(a, b, mod) for b in range(size)}) == size
+    advice = (0, 1, 63, 64, 65, 16383, 19277, 65535)
+    rows = {z: [poly([(z >> (6*i)) & 63 for i in range(3)], x, 67)
+                for x in range(64)] for z in advice}
+    triples = 0
+    for z, a, b in product(advice, repeat=3):
+        if z not in (a, b):
+            assert sum(x not in (y, w) for x, y, w in
+                       zip(rows[z], rows[a], rows[b])) >= 64-2*2
+            triples += 1
+    # Check the graph overlap budget using several actual small batches.
+    for j in (1, 3, 17, 64, 777):
+        remain = j
+        while remain:
+            batch = ceil_div(remain, 16)
+            old = []
+            for val in range(batch):
+                coeffs = [(val >> (4*i)) & 15 for i in range(5)]
+                graph = {(x, poly(coeffs, x, 19)) for x in range(16)}
+                assert all(len(graph & g) <= 4 for g in old)
+                assert (j-remain)+sum(2**len(graph & g) for g in old) < j
+                old.append(graph)
+            remain -= batch
+    # Test every nonzero difference of two 12-bit ciphertexts (three symbols).
+    # The mask cancels. The leading zero below is the constant coefficient.
+    for v in range(1, 16**3):
+        diff = [0, v & 15, (v >> 4) & 15, v >> 8]
+        cnt = Counter(poly(diff, a, 19) for a in range(16))
+        assert max(cnt.values()) <= 3
+    print("advice separation triples", triples, "MAC differences", 16**3-1)
+
+
+def partition_sharpness():
+    cases = 0
+    for n, T in product((256, 512, 1024, 2048), range(2, 13)):
+        ell = (2*n - 2*lg(n) - 4)//(T+1)
+        K, N = 2**ell, 2**n
+        assert N*N > 3*K*n*n*(1+(2*T+T*N+1)*ell + K**T)
+        cases += 1
+    # Exact Gram matrix of the full density-difference operator.
+    # Averaging over (y,v) gives 1[x=x'](K 1[u=u']-1).
+    gram_cases = 0
+    for s, mod in ((1, 3), (2, 7), (3, 11)):
+        for ell in range(1, s+1):
+            K, S = 2**ell, 2**s
+            words = list(product(range(S), range(K)))
+            for m in range(K):
+                table = [[K*int((u ^ v ^ (mul(x, y, mod) % K)) == m)-1
+                          for y, v in words] for x, u in words]
+                assert all(sum(row) == 0 for row in table)
+                assert all(sum(col) == 0 for col in zip(*table))
+                for (x, u), row in zip(words, table):
+                    for (z, w), other in zip(words, table):
+                        assert sum(i*j for i, j in zip(row, other)) == (
+                            S*K*(x == z)*(K*(u == w)-1))
+                gram_cases += 1
+    # A pair of local measurements of a Bell state. Each two-dimensional basis
+    # is an exact rotation. Verify all four label probabilities and the TV bound.
+    state_cases = 0
+    rotations = ((1, 0, 1), (3, 4, 5), (5, 12, 13), (8, 15, 17))
+    s, K, mod = 4, 4, 19
+    S = 1 << s
+    for m, shift in product(range(K), range(4)):
+        counts = Counter()
+        for x, y, u, v in product(range(S), range(S), range(K), range(K)):
+            a, b, c = rotations[(x+u+shift) % 4]
+            d, e, f = rotations[(y+v+shift*v) % 4]
+            match = F((a*d+b*e)**2, (c*f)**2)
+            delta = K*int(u ^ v ^ (mul(x, y, mod) % K) == m)-1
+            counts[0, 0] += delta*match
+            counts[1, 1] += delta*match
+            counts[1, 0] += delta*(1-match)
+            counts[0, 1] += delta*(1-match)
+        assert sum(counts.values()) == 0
+        tv = sum(abs(v) for v in counts.values())/(4*(S*K)**2)
+        assert tv**2 <= F(2, S)
+        state_cases += 1
+    for T in range(2, 33):
+        t = T//2
+        assert 2*(t+1) == T+1+(T % 2 == 0)
+    print("partition sufficient bounds", cases, "Gram tables", gram_cases,
+          "Bell partitions", state_cases)
+
+
+def mm(A, B):
+    a, b, c, d = A
+    e, f, g, h = B
+    return (a*e+b*g, a*f+b*h, c*e+d*g, c*f+d*h)
+
+
+def rank_checks():
+    # A rational sufficient condition for the sufficient rank bound, rounding up both logarithms.
+    scales = 0
+    for T, n in product(range(2, 13), (256, 512, 1024, 2048)):
+        N = 1 << n
+        ell = (2*n-4*lg(n))//(T+1)
+        K = 1 << ell
+        q1 = 2*T+1
+        c = F(T-1, 4*(T+1))
+        d = 1 << (n*c.numerator//c.denominator)
+        r1 = 64*d*n*n+d
+        W = 2*d*d*lg(1+24*n)+2*N*(T*r1*n+2*r1*d*lg(1+24*n))
+        assert N*N > 12*q1*q1*K*n*n*(lg(4*q1*K*K*n)+(K+1)**T+W)
+        assert 1+2*c < F(2*T, T+1)
+        scales += 1
+
+    endpoint = 0
+    for T, n in product(range(2, 13), (1024, 2048, 4096)):
+        N = 1 << n
+        K = 1 << (2*n//(T+1)-7*lg(n))
+        q1 = 2*T+1
+        # Descending integer Newton iteration for the endpoint rank.
+        num, den = n*(T-1), 2*(T+1)
+        d = 1 << ceil_div(num, den)
+        while True:
+            candidate = ((den-1)*d+(1 << num)//d**(den-1))//den
+            if candidate >= d:
+                break
+            d = candidate
+        assert d**den <= 1 << num < (d+1)**den
+        r1 = 64*d*n*n+d
+        W = 2*d*d*lg(1+24*n)+2*N*(T*r1*n+2*r1*d*lg(1+24*n))
+        assert N*N > 12*q1*q1*K*n*n*(lg(4*q1*K*K*n)+(K+1)**T+W)
+        endpoint += 1
+
+    # Check conditional centering for a graph with repeated and self submissions.
+    # Exhaust all choices of two ordered targets at each of three vertices.
+    graphs = 0
+    for targets in product(range(3), repeat=6):
+        edges = [targets[2*z:2*z+2] for z in range(3)]
+        nbr = [set() for _ in range(3)]
+        for z, row in enumerate(edges):
+            for v in row:
+                if z != v:
+                    nbr[z].add(v)
+                    nbr[v].add(z)
+        remaining = set(range(3))
+        order = []
+        while remaining:
+            x = min(remaining, key=lambda v: len(nbr[v] & remaining))
+            assert len(nbr[x] & remaining) <= 4
+            remaining.remove(x)
+            order.append(x)
+        colors = {}
+        for v in order[::-1]:
+            colors[v] = min(set(range(5))-{colors[w] for w in nbr[v] if w in colors})
+        for cls in set(colors.values()):
+            outside = [v for v in range(3) if colors[v] != cls]
+            seen, centered = {}, Counter()
+            for table in product(range(2), repeat=3):
+                key = tuple(table[v] for v in outside)
+                records = tuple(tuple(2 if y == z else table[y] for y in row)
+                                for z, row in enumerate(edges) if colors[z] == cls)
+                assert seen.setdefault(key, records) == records
+                for z, row in enumerate(edges):
+                    if colors[z] == cls:
+                        record = tuple(2 if y == z else table[y] for y in row)
+                        centered[key, record] += 1-2*table[z]
+            assert all(val == 0 for val in centered.values())
+        graphs += 1
+
+    # Exact POVM frame with four directions and weights 1/2 in dimension 2.
+    # The samples are not all commuting, and some sums are singular.
+    frame = ((1, 0, 1), (0, 1, 1), (3, 4, 5), (4, -3, 5))
+    ps = [(F(a*a, c*c), F(a*b, c*c), F(a*b, c*c), F(b*b, c*c))
+          for a, b, c in frame]
+    assert all(mm(P, P) == P for P in ps)
+    assert mm(ps[0], ps[2]) != mm(ps[2], ps[0])
+    for size in range(1, 5):
+        sums, squares = [0]*4, [0]*4
+        for draws in product(ps, repeat=size):
+            R = tuple(F(2, size)*sum(vals) for vals in zip(*draws))
+            diff = tuple(x-y for x, y in zip(R, I))
+            diff2 = mm(diff, diff)
+            for j in range(4):
+                sums[j] += R[j]
+                squares[j] += diff2[j]
+        assert tuple(a/4**size for a in sums) == I
+        assert tuple(a*size/4**size for a in squares) == I
+    print("rank-bounded scales", scales, "rank endpoints", endpoint,
+          "dependency graphs", graphs, "POVM sizes", 4)
+
+
+def feedback_instrument(v, outcome):
+    # Each of the two integer Kraus matrices is scaled by 1/25.
+    a, b = ((3, 4) if outcome else (4, 3))
+    rotation = (3, -4, 4, 3) if v else (4, 3, -3, 4)
+    return mm((a, 0, 0, b), rotation)
+
+
+def gram(A):
+    a, b, c, d = A
+    return a*a+c*c, a*b+c*d, b*b+d*d
+
+
+def toy_key(x, y):
+    return ((x*y) ^ (x >> 1) ^ y) & 1
+
+
+def toy_header(msg, key):
+    cipher = msg ^ key
+    return 2*cipher + (cipher ^ key)
+
+
+def read_header(head, key):
+    return (head >> 1) ^ key if (head & 1) == ((head >> 1) ^ key) else None
+
+
+def local(side, x, head, hist, replies, choice, mode):
+    feedback = sum((j+1)*u for j, u in enumerate(replies))
+    flag = (feedback+x+side+mode+sum(hist)+len(hist)) & 1
+    mat = feedback_instrument(flag, choice)
+    route = (mode+len(hist)+feedback+choice*(2+side)+(x & 1)) % 6
+    if route <= 1:
+        val, h = x, head
+    elif route == 2:
+        val, h = x, head ^ 3
+    elif route == 3:
+        val, h = x ^ 1, head
+    else:
+        val = (mode+feedback+side) % 4
+        h = toy_header(mode & 1, toy_key((mode+feedback) % 4, (mode+feedback+1) % 4))
+    return val, h, mat
+
+
+def trial_path(side, x, head, picks, effective, mode):
+    A, repl, history = I, (), []
+    for j, key in enumerate(effective):
+        val, h, op = local(side, x, head, picks[:j], repl, picks[j], mode)
+        A = mm(op, A)
+        out = read_header(h, key)
+        history.append((val, h, out))
+        repl += (0 if out is None else out,)
+    return history, A
+
+
+def ref(A, B):
+    # Twice the unnormalized GHZ reference, with common denominators omitted.
+    return tuple(a*b for a, b in zip(gram(A), gram(B)))
+
+
+def direct_ref(A, B):
+    # Separate partial trace by explicit GHZ amplitudes.
+    return tuple(sum(A[2*i+u]*B[2*j+u]*A[2*i+v]*B[2*j+v]
+                     for i, j in product(range(2), repeat=2))
+                 for u, v in ((0, 0), (0, 1), (1, 1)))
+
+
+def compare_prefixes(x, y, d, m, mode, T):
+    head = toy_header(m, d)
+    direct, telescope = Counter(), Counter()
+
+    def contribute(table, z, A, B, step, sign=1):
+        # z is the successful part. The length-T completion has absorbing death.
+        for idx, a in enumerate(ref(A, B)):
+            table[z, idx] += sign*a*25**(4*(T-step))
+
+    def live(A, B, hx, hy, z):
+        j = len(z)
+        if j == T:
+            contribute(direct, z, A, B, j)
+            return
+        for a, b in product(range(2), repeat=2):
+            u, h, op = local(0, x, head, hx, z, a, mode)
+            v, g, oq = local(1, y, head, hy, z, b, mode)
+            W, Z = mm(op, A), mm(oq, B)
+            assert ref(W, Z) == direct_ref(W, Z)
+            key = d if (u, v) == (x, y) else toy_key(u, v)
+            ans = read_header(h, key) if h == g else None
+            if ans is None:
+                contribute(direct, z, W, Z, j+1)
+            else:
+                live(W, Z, hx+(a,), hy+(b,), z+(ans,))
+
+    live(I, I, (), (), ())
+    contribute(telescope, (), I, I, 0)
+    for t in range(1, T+1):
+        for keys in product((0, 1), repeat=t):
+            paths = list(product((0, 1), repeat=t))
+            left = [trial_path(0, x, head, a, keys, mode) for a in paths]
+            right = [trial_path(1, y, head, b, keys, mode) for b in paths]
+            for (lh, A), (rh, B) in product(left, right):
+                for (u, h, ans), (v, g, _), key in zip(lh, rh, keys):
+                    if (h != g or ans is None or
+                            key != (d if (u, v) == (x, y) else toy_key(u, v))):
+                        break
+                else:
+                    z = tuple(entry[2] for entry in rh)
+                    contribute(telescope, z, A, B, t)
+                    contribute(telescope, z[:-1], A, B, t, -1)
+    for z in set(direct) | set(telescope):
+        assert direct[z] == telescope[z]
+    assert tuple(sum(a for (_, j), a in direct.items() if j == i) for i in range(3)) == (
+        25**(4*T), 0, 25**(4*T))
+    return (any(idx == 1 and a for (_, idx), a in direct.items()),
+            any(len(z) == T and a for (z, _), a in direct.items()))
+
+
+def feedback():
+    for f in (0, 1):
+        assert tuple(sum(g[i] for g in [gram(feedback_instrument(f, b)) for b in (0, 1)])
+                     for i in range(3)) == (625, 0, 625)
+    counts = [0, 0]
+    tested = 0
+    for x, y, d, m, mode in product(range(4), range(4), range(2), range(2), range(6)):
+        result = compare_prefixes(x, y, d, m, mode, 3)
+        for i in range(2):
+            counts[i] += int(result[i])
+        tested += 1
+    assert min(counts) > 0
+    # Exhaust all two-row binary fingerprints on a nonzero 6-bit difference.
+    for diff in range(1, 64):
+        parity_zero = [a for a in range(64) if bin(a & diff).count('1') % 2 == 0]
+        assert len(parity_zero)**2 * 4 == 64**2
+    print("feedback/reference cases", tested, "nonzero off-diagonal", counts[0],
+          "with full success", counts[1])
+
+
+def check_statistical_and_crs():
     grid_counts()
     separating_advice()
     base_encryption()
@@ -1252,6 +1839,24 @@ def main():
     check_shifts()
     check_toy_code()
     check_prefixes()
+
+
+def check_balanced_and_plain():
+    signed_cells()
+    capacity()
+    plain_parameters()
+    sampling()
+    finite_fields()
+    partition_sharpness()
+    rank_checks()
+    feedback()
+
+
+def main():
+    print("Statistical codes and public CRS")
+    check_statistical_and_crs()
+    print("Balanced bounds and plain model")
+    check_balanced_and_plain()
     print("PASS (exact finite checks only)")
 
 

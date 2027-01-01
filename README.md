@@ -1,46 +1,51 @@
 # Continuous Split-State Non-Malleable Codes under Persistent Entanglement
 ## Statistical Capacity and a Post-Quantum Rate Separation
 
-Qian Peng and Peiwei Wu · December 31, 2026  
-Correspondence to [Qian Peng](mailto:qianpeng@student.unimelb.edu.au)
+**Qian Peng and Peiwei Wu** · [Correspondence](mailto:qianpeng@student.unimelb.edu.au)  
+Version 1.1.0 · [Concept DOI 10.5281/zenodo.25823446](https://doi.org/10.5281/zenodo.25823446)
 
-[Read the paper](main.pdf) · [LaTeX source](main.tex) · [Finite checks](verify.py) · [Citation](CITATION.cff)
+[Manuscript source](main.tex) · [Open questions](OBSTRUCTION.md) · [Finite checks](verify.py) · [Citation](CITATION.cff) · [License](LICENSE)
 
-This is the source and verification package for `continuous-entangled-split-state-nmc-phase-transition`. Two noncommunicating laboratories retain their original classical shares and quantum memory across calls. The observer sees the whole decoded record. By default a successful replacement allows another call, and the first rejection ends the experiment.
+First released December 31, 2026. The January 1, 2027 revision adds a finite-length converse for equal shares, matching balanced capacity under bounds on initial entanglement, and a plain-model construction for a prescribed polynomial horizon.
 
-## Results
+## Model and results
 
-The rate counts the bits in both shares. All codes have perfect correctness and deterministic public decoding.
+A classical message is stored in two classical strings. Two noncommunicating laboratories retain their original inputs, private histories and quantum memory. An observer sees the joint decoded record. By default a successful replacement allows another call and the first rejection ends the experiment. The rate counts every bit in both shares. All codes have perfect correctness and deterministic public decoding.
 
-| Security and stopping rule | Share lengths | Horizon | Rate |
+| Guarantee | Share lengths | Horizon | Rate |
 | --- | --- | --- | --- |
-| Statistical, stop on rejection | $(Tn,n)$ | Fixed $T\ge 1$ | $1/(T+1)$ as a supremum over allocations |
-| Statistical, stop on rejection | $(Tn,n)$ | $T\to\infty$ with $T^{10}\le n$ | $(1-o(1))/(T+1)$ |
-| Statistical, stop on rejection or first accepted replacement | $(n,n)$ | Every polynomial $H$ | At least $1/2-\xi$ for fixed rational $0<\xi<1/2$ |
-| Computational, public CRS, stop on rejection | $(n,n)$ | Every polynomial $T$ | $1/2-1/(2(\lambda+1))$ |
+| Statistical capacity over allocations | $(Tn,n)$ | Fixed $T\ge 1$ | $1/(T+1)$ |
+| Statistical, growing horizon | $(Tn,n)$ | $T\to\infty$ with $T^{10}\le n$ | $(1-o(1))/(T+1)$ |
+| Statistical, checked padding | Equal | Fixed $T\ge 2$ | $1/(2T)$ in the limit |
+| Statistical capacity under the rank or entropy bound below | $(n,n)$ | Fixed $T\ge 2$ | $1/(T+1)$ |
+| Statistical, stop also on first accepted replacement | $(n,n)$ | Every polynomial $H$ | At least $1/2-\xi$ |
+| Post-quantum decisional LWE with fresh public CRS | $(n,n)$ | Every polynomial $T$ | $\lambda/(2(\lambda+1))$ |
+| Post-quantum decisional LWE with zero CRS bits | $(n,n)$ | All $T\le L(\lambda)$ at the chosen lengths | $\lambda/(2(\lambda+1))$ |
 
-**Part I.** Section 1 proves the fixed-table upper bound for arbitrary allocations by counting labels and product cells. For fixed $T>1$ the attaining families use asymmetric shares. Padding gives $1/(2T)$ for equal lengths in the limit. The balanced capacity for $T\ge 2$ remains open. In the third row, continuation requires exact equality $(L',R')=(L,R)$ of both full strings. Another valid encoding of the same message ends the experiment. The statistical comparison concerns classical records.
+**Part I, Sections 1–10** prove the statistical capacity over allocations, including the asymmetric construction for $T>1$, and the growing-horizon guarantee. The first-replacement variant continues only on exact equality of both full strings. A different encoding of the same message ends that experiment. Its slack $\xi$ is any fixed rational in $(0,1/2)$.
 
-**Part II.** The setup is a fresh common reference string. Under the stated post-quantum decisional LWE assumption with polynomial modulus, the simulation covers the expanded record jointly with an untouched quantum reference. The construction uses no NIZK, random oracle or rewinding. The advice allowed in the assumption matches that in the experiment. The uniform formulation requires uniform generation of the message and all other inputs. Section II.10 permits public polynomial-time causal feedback of expanded plaintexts with polynomial total time and communication. The ideal interface supplies these replies online.
+**Part I, Sections 11–13** prove the integer finite-length bound for $K$ messages and derive $2n-(T+1)\log_2 K\ge 2\log_2(1/\varepsilon)-O_T(1)$ at positive rate and vanishing error. The balanced construction permits mixtures of pure initial states of Schmidt rank $d\le\lfloor 2^{n(T-1)/(2(T+1))}\rfloor$ per component, or average pure-component entanglement entropy $o(n)$. Its deterministic table search terminates in finite, non-polynomial time. With unrestricted initial entanglement the dimension-independent balanced capacity remains between $1/(2T)$ and $1/(T+1)$. [Section A](OBSTRUCTION.md#a-balanced-statistical-capacity) explains the distinction between product partitions and full tampering.
 
-## Reproduction
+**Parts II and III** use the same polynomial-modulus decisional LWE assumption against the stated quantum polynomial-time class. Both online simulations include an untouched quantum reference and permit efficient causal feedback of expanded plaintexts. Under the uniform-only assumption all input generation and schedules must be uniform and efficient. With a fresh public common reference string (CRS), one length schedule works for every polynomial horizon. In the plain model, for each prescribed polynomial budget $L(\lambda)$, the block length grows with $L$. A single fixed block length schedule covering arbitrary polynomial $T$ remains open. [Section B](OBSTRUCTION.md#b-plain-model-horizons) explains both uses of the budget.
 
-Run the following in the package directory. The checksums refer to the distributed files. Rebuilding the PDF may change its creation timestamp.
+## Reproducing the finite checks
 
-```sh
-shasum -a 256 -c SHA256SUMS.txt
-python3 verify.py
-tectonic main.tex
-```
+Run from the package directory with Python 3.9 or newer and assertions enabled.
 
-The verifier uses the Python 3 standard library and ordinary assertion settings. It uses exact arithmetic on fixed examples and ends with `PASS (exact finite checks only)`. Tectonic may fetch its standard TeX resources on first use.
+~~~sh
+OMP_NUM_THREADS=1 python3 -I -B -W error ./verify.py
+~~~
 
-- The statistical examples include product partitions with a singleton bin alphabet, independent polynomial offsets, a complex transpose control, a tuple measurement and the unlabeled hash inequality. Two four-call examples compare aggregated stopped laws over 256 history pairs each. The full-rank example retains entanglement. The 192 fixed-scale parameter cases are synthetic. The 240 growing-horizon cases use the construction's integer parameter choices.
-- The computational examples include sampling, lengths, joint laws for 1,024 small commitment keys, signature and template decisions, feedback and absorbing failure. A direct computation with a quantum reference agrees with the sum over matching prefixes on 8,192 examples.
-- The general operator estimates, asymptotic bounds, security proofs and labeled recovery argument are analytic. The program checks finite instances only. It neither implements a production cryptosystem nor tests the LWE assumption.
+The program uses the standard library and finishes with **PASS (exact finite checks only)**. Integers and rational arithmetic suffice for all examples.
 
-## Related one-use papers
+- The statistical examples cover product cells, cipher and hash identities, tuple measurements, Bell-state histories, both stopping rules and the growing-horizon bounds.
+- The balanced examples cover signed moments, nonuniform occupancies, finite ceilings, partition tests, rank bounds, dependency graphs and measurement frames.
+- The computational examples cover both length schedules, bounded sampling, commitment laws, authentication, changed-key reports and feedback. Direct recursion agrees with the reference-state computations on 8,192 public-CRS examples and 384 plain-model examples.
 
-Qian Peng and Peiwei Wu, [Near-Half-Rate Classical Split-State Non-Malleable Codes Against Arbitrary Entangled Quantum Tampering](https://doi.org/10.5281/zenodo.25820358). Part I adapts the one-use entropy tree, cipher, seeded extraction and spectral recovery arguments from this work under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It extends the analysis to tuples of changed keys and stopped records.
+The checks do not establish the general security proofs or test LWE hardness. The asymptotic lengths can be very large. The program checks their arithmetic without allocating full codewords.
 
-Qian Peng and Peiwei Wu, [Near-Half-Rate Classical Split-State Non-Malleable Codes Under Commuting-Operator Tampering](https://doi.org/10.5281/zenodo.25821621). The present continuous model uses spatial tensor products.
+## Source and attribution
+
+The self-contained LaTeX manuscript uses standard packages and an inline bibliography. The [citation file](CITATION.cff) and [Zenodo metadata](.zenodo.json) retain the first release date. The package is distributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Part I adapts the entropy tree, cipher, seeded extraction and spectral recovery arguments from Qian Peng and Peiwei Wu, [Near-Half-Rate Classical Split-State Non-Malleable Codes Against Arbitrary Entangled Quantum Tampering](https://doi.org/10.5281/zenodo.25820358), under CC BY 4.0. It develops the estimates for tuples of changed keys and stopped records in full. The authors’ [commuting-operator paper](https://doi.org/10.5281/zenodo.25821621) concerns a different model. The continuous experiments here use spatial tensor products and classical messages.

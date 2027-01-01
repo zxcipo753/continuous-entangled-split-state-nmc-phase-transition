@@ -2,7 +2,7 @@
   "title": "Continuous Split-State Non-Malleable Codes under Persistent Entanglement: Statistical Capacity and a Post-Quantum Rate Separation",
   "upload_type": "publication",
   "publication_type": "preprint",
-  "description": "Two noncommunicating laboratories retain quantum memory and entanglement across repeated operations on classical shares. An observer sees the entire decoded record up to the first rejection. With deterministic decoding and perfect correctness, the statistical capacity over share allocations is 1/(T+1) for each fixed horizon T. A counting argument on product partitions gives the upper bound, and explicit codes on shares of lengths Tn and n attain it in the limit. For growing T with T^10 ≤ n, a uniform family achieves a fraction 1 − o(1) of this bound. Padding gives a limiting rate of 1/(2T) for equal shares at fixed T. The balanced capacity for T ≥ 2 remains open. Stopping also at the first accepted pair different from the original codeword permits balanced rates approaching one half for all polynomial horizons. Under post-quantum decisional learning with errors with polynomial modulus and a fresh public common reference string, a balanced construction achieves rate 1/2 − 1/(2(λ+1)) for every polynomial horizon with rejection as the only stopping condition. A simulation based on matching public histories covers the full decoded record jointly with an untouched quantum reference and permits polynomial-time causal plaintext feedback.",
+  "description": "First released on 2026-12-31 (Concept DOI: 10.5281/zenodo.25823446); revised on 2027-01-01 to add the finite-length balanced converse, balanced statistical capacity 1/(T+1) under exponentially bounded Schmidt rank or o(n) entanglement entropy, and plain-model zero-CRS LWE rate approaching 1/2 for each prescribed polynomial horizon. The message and both shares are classical. Two noncommunicating laboratories retain their shares and quantum memory. The observer sees the decoded record through the first rejection. For fixed T, the statistical capacity over all allocations is 1/(T+1), attained in the limit on shares of lengths Tn and n. A uniform family reaches relative rate 1 − o(1) for growing T with T^10 ≤ n. For equal n-bit shares and fixed T ≥ 2, the new lower bound uses a finite, non-polynomial-time table search. It applies to mixtures with initial Schmidt rank at most floor(2^(n(T−1)/(2(T+1)))) per pure component or average pure-component entanglement entropy o(n). Without either restriction, balanced capacity remains between 1/(2T) and 1/(T+1). Stopping also on the first accepted replacement permits balanced statistical rates approaching 1/2 for every polynomial horizon. Under post-quantum decisional LWE with polynomial modulus, two balanced constructions achieve λ/(2(λ+1)) with rejection alone. A fresh public common reference string permits one length schedule for every polynomial horizon. In the plain model the length grows with the prescribed polynomial budget L(λ) and covers all T ≤ L(λ). A single schedule covering every polynomial T in the plain model remains open. Both computational simulations include a retained quantum reference and efficient causal plaintext feedback.",
   "creators": [
     {
       "name": "Peng, Qian",
@@ -13,7 +13,7 @@
       "orcid": "0009-0008-3096-1669"
     }
   ],
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publication_date": "2026-12-31",
   "license": "cc-by-4.0",
   "keywords": [
